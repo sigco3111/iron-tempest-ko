@@ -12,6 +12,7 @@ function put(name,data){
   for(const check of pending)check()
 }
 function bytes(name){
+  if(__ONLINE__)return manifest.bytes(name)
   const data=parts.get(name)
   parts.delete(name)
   if(Uint8Array.fromBase64)return Uint8Array.fromBase64(data)
@@ -27,6 +28,7 @@ function url(name){
   return urls.get(name)
 }
 function received(names,progress){
+  if(__ONLINE__)return manifest.load(names,progress)
   const total=names.reduce((n,key)=>n+manifest.sizes[key],0)
   return new Promise((resolve,reject)=>{
     function check(){
@@ -45,11 +47,20 @@ document.addEventListener('DOMContentLoaded',()=>{for(const check of pending)che
 async function wait(theme,stage,progress){
   const names=manifest.groups[theme==='audio'?'audio':theme+(stage===5?'5':'')]
   await received(names,progress)
+  if(__ONLINE__&&theme!=='audio')await manifest.engine()
   if(theme!=='audio'&&!window.ironEngine?.createView)throw new Error('三维引擎未载入')
   if(!window.AudioContext&&!window.webkitAudioContext)return
   decoder??=new OfflineAudioContext(1,1,32000)
   await Promise.all(names.filter(n=>n.endsWith('.pcm')).map(async name=>{
-    if(!sounds.has(name))sounds.set(name,decoder.decodeAudioData(bytes(name).buffer))
+    if(!sounds.has(name)){
+      const data=bytes(name)
+      if(__ONLINE__&&!__MOBILE__){
+        const buffer=decoder.createBuffer(1,data.length/2,32000)
+        const out=buffer.getChannelData(0),raw=new DataView(data.buffer)
+        for(let i=0;i<out.length;i++)out[i]=raw.getInt16(i*2,true)/32768
+        sounds.set(name,buffer)
+      }else sounds.set(name,decoder.decodeAudioData(data.buffer))
+    }
     sounds.set(name,await sounds.get(name))
   }))
 }

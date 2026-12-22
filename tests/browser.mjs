@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url'
 
 const useWebKit=process.argv.includes('--webkit'),low=process.argv.includes('--low')
 const all=process.argv.includes('--all'),noFloat=process.argv.includes('--no-float')
-const original=new URL('../钢铁雷雨.html',import.meta.url)
+const original=new URL('../Iron-Tempest-Desktop.html',import.meta.url)
 const dir=join(tmpdir(),'iron-test')+(useWebKit?'-webkit':'')+(low?'-low':'')+(noFloat?'-no-float':'')
 const viewport=low?{width:1280,height:720}:{width:1440,height:900}
 await mkdir(dir,{recursive:true})
@@ -76,7 +76,7 @@ try{
   let game=original
   if(all){
     isolated=await mkdtemp(join(tmpdir(),'iron-offline-'))
-    game=pathToFileURL(isolated+'/钢铁雷雨.html')
+    game=pathToFileURL(isolated+'/Iron-Tempest-Desktop.html')
     await copyFile(original,game)
     console.log('isolated HTML',game.href)
   }
@@ -381,7 +381,7 @@ try{
 }finally{
   await browser.close()
   if(isolated){
-    await unlink(isolated+'/钢铁雷雨.html')
+    await unlink(isolated+'/Iron-Tempest-Desktop.html')
     await rmdir(isolated)
   }
 }

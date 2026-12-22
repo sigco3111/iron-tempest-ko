@@ -2,7 +2,11 @@
 
 **[简体中文](README.md)** · First-person tank defense for one player. **The game interface is in Simplified Chinese.**
 
-**[Play on mobile](https://williamyangcn.github.io/iron-tempest/mobile.html) · [Play on desktop](https://williamyangcn.github.io/iron-tempest/desktop.html)**　|　Download a single HTML file for offline play · [Mobile · 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [Desktop · about 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
+**[Play at tank.willyang.me](https://tank.willyang.me/)** · [Show QR code](media/play-qr.png) · [Cloudflare mirror](https://iron-tempest.pages.dev/) · [GitHub mirror](https://williamyangcn.github.io/iron-tempest/)
+
+Share the main link with anyone. Phones and touchscreen tablets open `/mobile`, while desktop computers open `/desktop`. You can start playing as soon as the menu appears.
+
+Download a single HTML file for offline play · [Mobile · 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [Desktop · about 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
 
 ![A rainstorm over the harbor in Iron Tempest](media/harbor.webp)
 
@@ -52,11 +56,23 @@ The center of the sight stays steady as you drive and turn. You can still feel t
 
 Photo mode freezes the action. Drag to orbit the tank, pinch or use the mouse wheel to move closer, then choose **保存 PNG** to save the shot.
 
+## Offline play and saves
+
+Once **可离线游玩** (Ready for offline play) appears in the top right, you can reopen the same URL offline in the same browser. Each edition caches separately. Stick to one site because the main site and each mirror have separate caches and saves. Private browsing, cleared site data, storage eviction or lack of browser support can prevent offline access. Download a standalone HTML file to keep a separate copy.
+
+If a game asset fails to load or verify on the main site, the game tries the Cloudflare mirror once and caches the file only if its SHA-256 hash matches. A cache hit needs no mirror request.
+
 Use a browser with **WebGL 2 and Web Audio**. Your first tap or click enables sound. For offline play, download either HTML file and open it in a browser that allows local pages to run scripts. Some phone file viewers only show a preview. If that happens, use the play links above.
 
 If your browser temporarily loses 3D rendering, the game pauses even in photo mode. Once rendering returns, choose **继续战斗** (Resume) to pick up where you left off, or follow the prompt to restart from the main menu if loading was interrupted.
 
 Your browser stores cleared missions, the selected mission and settings locally. Mobile and desktop have separate saves. Switching browsers, moving between online and offline play, or clearing site data can leave your previous save unavailable.
+
+## Online statistics
+
+Cloudflare Pages hosts the game outside mainland China. The main site and the GitHub mirror report to the same D1 database in the EU. Daily totals follow Beijing time and cover page views (including repeat visits), battle starts, mission clears, active battle time and the share of page views from phones. Loading and pauses are excluded. The browser estimates phone use locally, independently of the edition you open.
+
+Turn off **匿名统计** under **作战设置** to opt out. The game also honors Do Not Track and Global Privacy Control. Game statistics store no client identifiers or individual event records. The CDN still receives IP addresses when handling online requests. Failed reports are discarded without interrupting play. Standalone HTML files send no statistics. Only an authorized operator can generate the local report with `node tools/stats.mjs`. Players cannot view the data on the site.
 
 Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant)
 

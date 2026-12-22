@@ -1,8 +1,8 @@
 # Build / 构建
 
-Use Node.js 22+ and npm in the project root. For the mobile build, add `cwebp` (WebP tools) and FFmpeg with `libmp3lame` to your PATH. The initial install needs access to npm or a populated local cache.
+Use npm in the project root. Node.js 24+ is recommended for the built-in `node:sqlite` tests. For mobile and web builds, add `cwebp` (WebP tools) and FFmpeg with `libmp3lame` to your PATH. The initial install needs access to npm or a populated local cache.
 
-在项目根目录使用 Node.js 22 或以上版本及 npm。手机版还需在 PATH 中提供 WebP 工具 `cwebp` 和带 `libmp3lame` 的 FFmpeg。首次安装需要 npm 网络访问或完整的本地缓存。
+在项目根目录使用 npm。测试用到内置的 `node:sqlite`，建议使用 Node.js 24 或以上版本。手机版和网站构建还需在 PATH 中提供 WebP 工具 `cwebp` 和带 `libmp3lame` 的 FFmpeg。首次安装需要 npm 网络访问或完整的本地缓存。
 
 ```sh
 npm ci
@@ -21,7 +21,34 @@ The first-person view interpolates movement between completed 60 Hz simulation s
 
 Each build writes a standalone HTML file at the project root. The mobile build fails at 10,000,000 bytes or more. Encoder versions may affect size and checksums. The reference build used Node.js 26.8.1, npm 11.19.0, cwebp 1.6.0 and FFmpeg 8.1.
 
-桌面版输出 `钢铁雷雨.html`，手机版输出 `钢铁雷雨-手机版.html`。两份文件均可独立运行。手机版达到 10,000,000 字节时构建会失败。编码器版本可能影响文件大小和校验值。参考构建使用 Node.js 26.8.1、npm 11.19.0、cwebp 1.6.0 和 FFmpeg 8.1。
+桌面版输出 `Iron-Tempest-Desktop.html`，手机版输出 `Iron-Tempest-Mobile.html`。两份文件均可独立运行。手机版达到 10,000,000 字节时构建会失败。编码器版本可能影响文件大小和校验值。参考构建使用 Node.js 26.8.1、npm 11.19.0、cwebp 1.6.0 和 FFmpeg 8.1。
+
+## Web builds and checks / 网站构建与验证
+
+```sh
+npm run build:site
+node tests/web.mjs
+node tests/web.mjs --webkit
+npm run build:pages
+```
+
+The first command builds the static site in `dist-web/`. Run the browser tests against that build with Chrome and Playwright WebKit. Each run exercises both editions, including offline reopening and reporting to a local test endpoint. Open [tank.willyang.me](https://tank.willyang.me/) on a phone or touch tablet and check that it opens `/mobile`. On a desktop, check for `/desktop`. Start a battle as soon as the menu appears. Once **可离线游玩** appears in the top right, disconnect and reopen the same URL in the same browser.
+
+首条命令生成静态站点 `dist-web/`。随后分别用 Chrome 和 Playwright WebKit 检查两版游戏，包括断网重开和向本地测试接口上报。手动验证时，打开 [tank.willyang.me](https://tank.willyang.me/)，确认手机和触屏平板进入 `/mobile`，桌面电脑进入 `/desktop`。菜单出现后即可开战。等右上角显示「可离线游玩」，断网后用原浏览器重新打开同一网址。
+
+[Cloudflare Pages](https://iron-tempest.pages.dev/) and [GitHub Pages](https://williamyangcn.github.io/iron-tempest/) are backup sites. Use the same site for repeat visits. Each domain has its own cache and saves. If a main-site `/assets/*` request or integrity check fails, the game tries the same hashed path once on `https://iron-tempest.pages.dev`. Only files matching the SHA-256 hash enter the cache. Cache hits skip the mirror.
+
+Cloudflare Pages 和 GitHub Pages 均可作为备用入口。各域名的缓存和存档不互通，建议固定用同一入口。主站 `/assets/*` 请求或校验失败时，游戏会从 `https://iron-tempest.pages.dev` 的同名路径补取一次。只有 SHA-256 与文件名匹配的资源才会写入缓存，命中缓存时不请求备用站。
+
+The Pages build requires a new output directory. It defaults to `dist-pages/`. For another build use, for example, `npm run build:pages -- dist-pages-next`. Only `/api/metrics` runs the Worker. Pages serves all static assets directly. Build the GitHub mirror with `IRON_METRICS_ORIGIN=https://iron-tempest.pages.dev npm run build:site` to send its counts to the same service.
+
+Pages 构建只接受尚不存在的输出目录，默认使用 `dist-pages/`。再次构建可用 `npm run build:pages -- dist-pages-next` 指定新目录。仅 `/api/metrics` 进入 Worker，静态文件由 Pages 直接提供。GitHub 备用站使用 `IRON_METRICS_ORIGIN=https://iron-tempest.pages.dev npm run build:site` 构建，通过 Pages 备用域名向同一服务上报。
+
+## D1 reports / D1 报表
+
+Initialize the EU D1 database with [server/schema.sql](../server/schema.sql) and bind it to Pages as `DB`. With Wrangler authorized to read the database, run `node tools/stats.mjs` to execute [server/report.sql](../server/report.sql) and generate a private local HTML report. The site has no public reporting endpoint. The default database is `iron-tempest-metrics`. For a separate deployment, set your own database name in [tools/stats.mjs](../tools/stats.mjs) and use your own reporting origin. Keep credentials and account details out of the repository.
+
+用 [server/schema.sql](../server/schema.sql) 初始化欧盟区域的 D1 数据库，在 Pages 中绑定为 `DB`。站主授权 Wrangler 读取数据库后，运行 `node tools/stats.mjs`，即可执行 [server/report.sql](../server/report.sql) 并生成本机私有 HTML 报表。网站不提供公开报表接口。默认查询 `iron-tempest-metrics`。自行部署时，在 [tools/stats.mjs](../tools/stats.mjs) 中替换为自己的库名，并使用自己的统计服务地址。不要在仓库中写入账号信息或密钥。
 
 ## GitHub 发行署名 · GitHub release credit
 

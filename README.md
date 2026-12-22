@@ -4,7 +4,11 @@
 
 驾驶 M1E3，在这款第一人称坦克防守游戏中守住基地。
 
-**[手机上玩](https://williamyangcn.github.io/iron-tempest/mobile.html)　·　[电脑上玩](https://williamyangcn.github.io/iron-tempest/desktop.html)**　｜　离线单文件下载　[手机版 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [桌面版约 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
+**[开始游戏 · tank.willyang.me](https://tank.willyang.me/)** · [查看扫码入口](media/play-qr.png) · [Cloudflare 备用入口](https://iron-tempest.pages.dev/) · [GitHub 备用入口](https://williamyangcn.github.io/iron-tempest/)
+
+分享主链接即可。手机和触屏平板自动进入 `/mobile`，桌面电脑进入 `/desktop`。首次打开时，菜单一出现就能开始玩。
+
+离线单文件下载　[手机版 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [桌面版约 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
 
 ![雨中港口战区实景](media/harbor.webp)
 
@@ -54,11 +58,23 @@
 
 战地摄影会定格战场。拖动环绕战车，双指缩放或滚动鼠标滚轮推拉镜头，点「保存 PNG」留下一张照片。
 
+## 离线游玩与存档
+
+右上角显示「可离线游玩」后，下次用原浏览器打开同一网址，断网也能玩。手机和桌面版分别缓存。各域名的缓存和存档不互通，建议固定用同一入口。清除网站数据、无痕浏览、系统回收空间或浏览器不支持缓存，都可能让离线访问失效。需要长期保留时，可下载独立 HTML 单文件。
+
+主站资源加载或校验失败时，游戏会从 Cloudflare 备用站补取一次，SHA-256 校验通过后才写入本机缓存。再次打开时，已缓存的资源无需向备用站请求。
+
 使用支持 **WebGL 2 和 Web Audio** 的浏览器，首次点击后启用声音。离线版只需下载对应的 HTML 文件，用允许执行本地网页的浏览器打开。手机文件预览器可能只显示静态画面，遇到这种情况请用页首的在线入口。
 
 浏览器暂时中断 3D 绘图时，战斗或摄影会暂停，恢复后点「继续战斗」即可接着这一局玩。如果中断发生在载入途中，请按提示从主菜单重新进入。
 
 通关记录、所选关卡和设置保存在当前浏览器。手机与桌面版分开存档，换浏览器、切换在线与离线版本或清除网站数据都可能使原存档不可用。
+
+## 在线统计
+
+主站使用境外 Cloudflare Pages，统计保存在欧盟区域的 D1 数据库。GitHub 备用站向同一服务上报。按北京时间每天汇总页面浏览次数（PV，不去重）、开局次数、过关次数、实际战斗时长和手机 PV 占比。加载和暂停不计时。浏览器在本机粗略判断是否为手机，选择哪个游戏版本不影响判断。
+
+可在「作战设置」中关闭「匿名统计」。浏览器开启 DNT 或 GPC 时自动关闭。游戏统计不保存客户端标识或单次事件明细，CDN 处理在线请求时仍会接触 IP 地址。上报失败不影响游戏，也不会补送。独立 HTML 文件不联网统计。站主授权后可运行 `node tools/stats.mjs` 生成本机报表，网站不向玩家公开统计数据。
 
 游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）
 

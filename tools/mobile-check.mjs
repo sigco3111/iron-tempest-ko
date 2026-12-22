@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {chromium,webkit} from 'playwright-core'
 
-const file=new URL('../钢铁雷雨-手机版.html',import.meta.url)
+const file=new URL('../Iron-Tempest-Mobile.html',import.meta.url)
 const html=await readFile(file)
 const menu=html.indexOf('<script id="engine">')
 const battle=html.indexOf('<script>ironPack.put("storm.mp3"')

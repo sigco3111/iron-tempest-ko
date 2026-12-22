@@ -1,8 +1,10 @@
 node_modules/
-/钢铁雷雨.html
-/钢铁雷雨-手机版.html
+/Iron-Tempest-Desktop.html
+/Iron-Tempest-Mobile.html
 .DS_Store
 ._*
 .env
 .env.*
 npm-debug.log*
+/dist-web/
+/dist-pages/

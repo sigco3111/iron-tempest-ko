@@ -14,15 +14,27 @@ a{display:block;margin:1rem 0;padding:.8rem 1rem;background:#ffb451;color:#101b2
 <main>
 <h1>钢铁雷雨 · <span lang="en">Iron Tempest</span></h1>
 <p>如未自动进入游戏，请选择版本。<br><span lang="en">If the game doesn’t open, choose a version.</span></p>
-<a href="mobile.html">手机版 · <span lang="en">Mobile</span></a>
-<a href="desktop.html">桌面版 · <span lang="en">Desktop</span></a>
+<a id="mobile" href="mobile.html">手机版 · <span lang="en">Mobile</span></a>
+<a id="desktop" href="desktop.html">桌面版 · <span lang="en">Desktop</span></a>
 </main>
 <script>
-const touch = matchMedia('(pointer: coarse)').matches
-const fine = matchMedia('(pointer: fine)').matches
-const narrow = matchMedia('(max-width: 768px)').matches
-const mobile = touch || (!fine && (navigator.maxTouchPoints > 0 || narrow))
-location.replace(mobile ? 'mobile.html' : 'desktop.html')
+async function enter(){
+  const ua=navigator.userAgent
+  const tablet=/iPad|Android/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)
+  const phone=navigator.userAgentData?.mobile||/iPhone|iPod|Windows Phone|Mobile/i.test(ua)
+  const fine=matchMedia('(pointer: fine)').matches||matchMedia('(any-pointer: fine)').matches
+  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
+  let edition=phone||tablet||(touch&&!fine)?'mobile':'desktop'
+  if(navigator.onLine===false){
+    // Shell cache keys use .html on both hosting targets.
+    const other=edition==='mobile'?'desktop':'mobile'
+    try{
+      if(!await caches.match(edition+'.html')&&await caches.match(other+'.html'))edition=other
+    }catch{}
+  }
+  location.replace(document.getElementById(edition).getAttribute('href'))
+}
+enter()
 </script>
 </body>
 </html>

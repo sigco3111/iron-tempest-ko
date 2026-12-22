@@ -117,8 +117,9 @@ export function createUI(root,levels,actions) {
     return true
   }
   function settings() {
-    const choices=(key,items)=>`<div class="it-choices">${items.map(([value,label])=>
-      `<button data-do="opt" data-key="${key}" data-value="${value}" aria-pressed="${opts[key]===value}">${label}</button>`).join('')}</div>`
+    const metrics=actions.metrics
+    const choices=(key,items,current=opts[key])=>`<div class="it-choices">${items.map(([value,label])=>
+      `<button data-do="opt" data-key="${key}" data-value="${value}" aria-pressed="${current===value}">${label}</button>`).join('')}</div>`
     const line=(label,body)=>`<div class="it-row"><b>${label}</b>${body}</div>`
     const slider=(key,title,low=0,high=1)=>line(title,`<input aria-label="${title}" type="range" min="${low}" max="${high}" step="0.01" data-setting="${key}" value="${opts[key]}"><output>${Math.round(opts[key]*100)}%</output>`)
     overlay('settings','作战设置',`<div class="it-options">
@@ -132,6 +133,8 @@ export function createUI(root,levels,actions) {
       ${line('镜头震动',choices('shake',[[true,'开'],[false,'关']]))}
       ${line('画质',choices('quality',mobile?[['ultra','清晰'],['high','均衡'],['low','省电']]:[['ultra','极高'],['high','高'],['low','轻量']]))}
       <p>${mobile?'画质在下次进入战场时生效。清晰模式支持摄影景深，发热或卡顿时可切换为省电。':'极高画质最多渲染 4K 像素量，适合高性能显卡。画质变更在下次载入关卡时生效。战斗中按 F 进入战地摄影，高和极高画质可调景深。'}</p>
+      ${metrics?`<p>本站按日匿名汇总访问、开局、通关、战斗时长及手机端占比。${metrics.blocked?'浏览器隐私设置已关闭统计。':'可在此关闭本机统计。'}</p>
+      ${metrics.blocked?'':line('匿名统计',choices('metrics',[[true,'开'],[false,'关']],metrics.enabled))}`:''}
     </div>`)
   }
   function guide() {
@@ -193,7 +196,8 @@ export function createUI(root,levels,actions) {
       case 'mute': change({volume:opts.volume?0:volume});refreshCorner();break
       case 'preview': actions.preview($('.it-audition select').value); break
       case 'opt':
-        change({[prop]:typeof opts[prop]==='boolean'?value==='true':value})
+        if(prop==='metrics')actions.metrics.setEnabled(value==='true')
+        else change({[prop]:typeof opts[prop]==='boolean'?value==='true':value})
         for(const el of b.parentNode.children) el.setAttribute('aria-pressed',el===b)
         break
       default: actions[key]?.()

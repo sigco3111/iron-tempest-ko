@@ -1,13 +1,16 @@
 import {build} from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
 import {basename,relative} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {media} from './mobile-media.mjs'
 
+export async function buildPack(online=false,isMobile=true){
 const mediaFiles=new Map()
 const settings={bundle:true,format:'iife',platform:'browser',write:false,target:'es2022',charset:'utf8',minify:true}
-const pack=await build({...settings,entryPoints:['src/mobile-pack.js']})
+const define={__MOBILE__:String(isMobile),__ONLINE__:String(online),__METRICS_ORIGIN__:JSON.stringify(online&&process.env.IRON_METRICS_ORIGIN||'')}
+const pack=await build({...settings,define,entryPoints:['src/mobile-pack.js']})
 const mobile={...settings,
-  define:{__MOBILE__:'true'},loader:{'.svg':'text'},
+  define,loader:{'.svg':'text'},
   plugins:[{name:'mobile-media',setup(build){
     build.onResolve({filter:/^\.\/render\.js$/},()=>({path:'renderer',namespace:'mobile'}))
     build.onLoad({filter:/^renderer$/,namespace:'mobile'},()=>({
@@ -22,7 +25,6 @@ const mobile={...settings,
 }
 const {outputFiles}=await build({...mobile,entryPoints:['src/main.js'],outfile:'game.js'})
 const renderer=await build({...mobile,entryPoints:['src/render.js'],globalName:'ironEngine'})
-const engine=`<script id="engine">${renderer.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')}</script>`
 const source=ext=>outputFiles.find(f=>f.path.endsWith(ext)).text
 const notices=await Promise.all(['node_modules/three/LICENSE','assets/icons/LICENSE','docs/sound.md'].map(path=>readFile(path,'utf8')))
 const images=names=>names.split(' ').map(n=>n+'.webp')
@@ -46,6 +48,12 @@ zone('foundry',[...road,...industrial,'quay-walls.webp','steam.pcm'],'smelter')
 zone('tunnel',[...road,...images('facades vault')])
 const order=new Set(['hero.webp',...groups.port,'storm.mp3',...Object.values(groups).flat()])
 for(const key of mediaFiles.keys())if(!order.has(key))throw Error('Unassigned asset '+key)
+return {mediaFiles,groups,order,source,notices,pack:pack.outputFiles[0].text,renderer:renderer.outputFiles[0].text}
+}
+
+if(import.meta.url===pathToFileURL(process.argv[1]).href){
+const {mediaFiles,groups,order,source,notices,pack,renderer}=await buildPack()
+const engine=`<script id="engine">${renderer.replace(/<\/script/gi,'<\\/script')}</script>`
 const payload={},sizes={}
 for(const key of order){
   const data=media(mediaFiles.get(key)).toString('base64')
@@ -67,14 +75,14 @@ const intro=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 #boot small{font:14px system-ui;color:#dfb572;margin:14px}#boot progress{width:100%;accent-color:#dfb572}</style></head>
 <body><canvas id="game"></canvas><div id="ui"></div><div id="boot">钢铁雷雨<small>正在载入封面</small><progress max="1" value="0"></progress></div>
 <style>${source('.css').replace(/<\/style/gi,'<\\/style')}</style>
-<script>${pack.outputFiles[0].text}ironPack.init(${JSON.stringify({sizes,groups})})</script>
+<script>${pack}ironPack.init(${JSON.stringify({sizes,groups})})</script>
 ${payload['hero.webp']}
 <script>${source('.js').replace(/<\/script/gi,'<\\/script')}
 document.getElementById('boot').remove()</script>`
 const rest=[...order].slice(1).map(key=>payload[key]).join('')
 const html=`${intro}${engine}${rest}<!--Poly Haven materials CC0 1.0
 ${notices.join('\n').replaceAll('-->','--&gt;')}--></body></html>`
-const file='钢铁雷雨-手机版.html',bytes=Buffer.byteLength(html)
+const file='Iron-Tempest-Mobile.html',bytes=Buffer.byteLength(html)
 const first=Buffer.byteLength(intro+engine)+groups.port.reduce((n,k)=>n+payload[k].length,0)
 console.log('menu',Buffer.byteLength(intro),'first battle',first,'bytes')
 for(const ext of ['webp','pcm','mp3']){
@@ -84,3 +92,4 @@ for(const ext of ['webp','pcm','mp3']){
 if(bytes>=10000000)throw Error('Mobile HTML exceeds budget: '+bytes)
 await writeFile(file,html)
 console.log(file,bytes,'bytes')
+}

@@ -1,7 +1,7 @@
 import {build} from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
 const {outputFiles}=await build({
-  entryPoints:['src/main.js'],bundle:true,format:'iife',platform:'browser',
+  entryPoints:['src/main.js'],define:{__ONLINE__:'false'},bundle:true,format:'iife',platform:'browser',
   outfile:'game.js',write:false,target:'es2022',charset:'utf8',minify:true,
   loader:{'.webp':'dataurl','.jpg':'dataurl','.jpeg':'dataurl','.png':'dataurl',
     '.pcm':'binary','.mp3':'dataurl','.svg':'text','.woff2':'dataurl'}
@@ -19,5 +19,5 @@ ${source('.css').replace(/<\/style/gi,'<\\/style')}</style></head>
 <body><canvas id="game"></canvas><div id="ui"></div>
 <!--${notices.join('\n').replaceAll('-->','--&gt;')}-->
 <script>${source('.js').replace(/<\/script/gi,'<\\/script')}</script></body></html>`
-await writeFile('钢铁雷雨.html',html)
-console.log('钢铁雷雨.html',Buffer.byteLength(html),'bytes')
+await writeFile('Iron-Tempest-Desktop.html',html)
+console.log('Iron-Tempest-Desktop.html',Buffer.byteLength(html),'bytes')

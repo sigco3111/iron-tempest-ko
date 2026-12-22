@@ -5,7 +5,7 @@ import {chromium,webkit} from 'playwright-core'
 
 const args=process.argv.slice(2),useWebKit=args.includes('--webkit')
 const files=args.filter(arg=>arg!=='--webkit')
-if(!files.length)files.push('钢铁雷雨-手机版.html')
+if(!files.length)files.push('Iron-Tempest-Mobile.html')
 const round=n=>Number(n.toFixed(3))
 const mean=values=>round(values.reduce((a,b)=>a+b,0)/values.length)
 function percentile(values,p){

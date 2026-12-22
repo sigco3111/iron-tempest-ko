@@ -6,8 +6,12 @@ import {createSim} from './sim.js'
 import {LEVELS} from './levels.js'
 import {stageOf} from './conditions.js'
 import {photoGestures,mobileFullscreen} from './mobile-runtime.js'
+import {createMetrics} from './metrics.js'
 
 const mobile=typeof __MOBILE__!=='undefined'&&__MOBILE__
+const packed=mobile||(typeof __ONLINE__!=='undefined'&&__ONLINE__)
+const ticksPerSecond=60
+const metrics=typeof __ONLINE__!=='undefined'&&__ONLINE__?createMetrics(ticksPerSecond):null
 const canvas=document.querySelector('#game'),root=document.querySelector('#ui')
 const storage=mobile?'iron-tempest.mobile.v1':'iron-tempest.v1'
 const defaults={mode:'headphones',volume:.8,music:.6,sfx:.9,quality:'high',sensitivity:1,scopeSensitivity:mobile?.75:1,shake:true}
@@ -124,7 +128,7 @@ const touch={
   },
   enterPhoto(){if(state==='paused')enterPhoto()}
 }
-const ui=createUI(root,LEVELS,{...touch,start,resume,restart:()=>start(LEVELS.indexOf(sim.level),true),pause,home,preview,savePhoto,leavePhoto,
+const ui=createUI(root,LEVELS,{...touch,metrics,start,resume,restart:()=>start(LEVELS.indexOf(sim.level),true),pause,home,preview,savePhoto,leavePhoto,
   lens(name,value){photo[name]=value; photoDirty=true},
   change(patch){
     Object.assign(options,patch)
@@ -142,7 +146,7 @@ const ui=createUI(root,LEVELS,{...touch,start,resume,restart:()=>start(LEVELS.in
 })
 
 function stopPreview(){
-  if(mobile){
+  if(packed){
     previewId++
     ui.previewLoading(false)
     window.ironPack.cancelUnlock?.()
@@ -155,7 +159,7 @@ function stopPreview(){
 }
 async function preview(theme='port'){
   stopPreview()
-  if(mobile){
+  if(packed){
     const id=previewId
     ui.previewLoading(true)
     try{
@@ -219,12 +223,14 @@ function home(){
   ui.menu(selected,cleared,options)
 }
 function fail(error,message){
+  metrics?.flush()
   console.error(error)
   state='error'
   release()
   audio?.destroy()
   audio=null
-  if(mobile){window.ironPack.cancelUnlock?.();view?.clear()}
+  if(packed)window.ironPack.cancelUnlock?.()
+  if(mobile)view?.clear()
   ui.error(message||'无法加载三维场景，请检查浏览器的 WebGL 2 与硬件加速设置。')
 }
 function contextLost(event){
@@ -243,7 +249,7 @@ function contextLost(event){
     state='error'
     audio?.destroy()
     audio=null
-    if(mobile)window.ironPack.cancelUnlock?.()
+    if(packed)window.ironPack.cancelUnlock?.()
     view.clear()
     ui.error('图形服务中断，请在恢复后返回主菜单重新进入战场。')
   }
@@ -266,7 +272,7 @@ async function start(i,retry=false){
   }
   const reuse=mobile&&retry&&(state==='paused'||state==='result')&&sim.level===LEVELS[i]&&quality===options.quality
   const id=++loadId
-  const progress=(fraction,label)=>{if(id===loadId)ui.progress(fraction,label)}
+  const progress=(fraction,label)=>{if(mobile&&id===loadId)ui.progress(fraction,label)}
   state='loading'
   selected=i
   thermal=false
@@ -277,12 +283,12 @@ async function start(i,retry=false){
   if(!reuse)ui.loading(i)
   try{
     audio?.destroy()
-    if(mobile){
+    if(packed){
       audio=null
       window.ironPack.unlock()
-      toggleScreen(true)
+      if(mobile)toggleScreen(true)
     }
-    if(mobile&&!reuse){
+    if(packed&&!reuse){
       progress(0,'准备战区资源')
       await Promise.all([paint(),view?.clear()])
       if(id!==loadId)return
@@ -290,7 +296,7 @@ async function start(i,retry=false){
       try{
         await window.ironPack.wait(level.theme,stageOf(level.seed),f=>progress(.35*f,'准备战区资源'))
       }catch(error){
-        if(id===loadId)fail(error,'战区资源不完整或无法解码，请重新载入完整的手机版文件。')
+        if(id===loadId)fail(error,'战区资源不完整或无法解码，请重新载入游戏。')
         return
       }
       if(id!==loadId)return
@@ -358,11 +364,13 @@ async function start(i,retry=false){
     resetClock()
     audio.cue('start')
     render(0)
+    metrics?.start()
     if(document.hidden)pause()
     else if(!document.hasFocus())onBlur()
   }catch(error){if(id===loadId)fail(error)}
 }
 function enterPhoto(){
+  metrics?.flush()
   state='photo'
   release()
   audio.pause(true)
@@ -384,7 +392,8 @@ function leavePhoto(){
 function savePhoto(){
   if(state!=='photo')return
   drawPhoto()
-  const name='钢铁雷雨-'+sim.level.name+'-'+Date.now()+'.png'
+  const level=String(LEVELS.indexOf(sim.level)+1).padStart(2,'0')
+  const name='Iron-Tempest-Level-'+level+'-'+Date.now()+'.png'
   canvas.toBlob(blob=>{
     if(!blob){ui.photoError();return}
     const link=document.createElement('a')
@@ -402,6 +411,7 @@ function orbit(x,y,z){
 }
 function pause(){
   if(state!=='playing'&&state!=='photo')return
+  metrics?.flush()
   state='paused'
   release()
   audio.pause(true)
@@ -421,7 +431,9 @@ function resume(){
 function result(){
   state='result'
   release()
+  metrics?.flush()
   const win=sim.status==='won'
+  if(win)metrics?.clear()
   if(win&&!cleared.includes(selected))cleared.push(selected)
   audio.cue(win?'win':'lose')
   ui.result(win,sim)
@@ -451,7 +463,7 @@ document.addEventListener('pointerlockchange',()=>{
   }
 })
 function suspend(){
-  if(mobile&&state!=='loading')stopPreview()
+  if(packed&&state!=='loading')stopPreview()
   pause()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
@@ -491,6 +503,7 @@ function resize(){
 window.addEventListener('resize',resize)
 if(mobile&&window.ResizeObserver)new ResizeObserver(resize).observe(canvas)
 window.addEventListener('pagehide',e=>{
+  metrics?.flush()
   if(e.persisted){suspend();return}
   loadId++
   stopPreview()
@@ -607,7 +620,7 @@ function render(dt){
   view.frame(sim,dt,{x,z,aim:heading,pitch,zoom,thermal:zoom&&thermal,shake:options.shake,activeInput})
   ui.hud(sim,{zoom,fov:view.fov,thermal:zoom&&thermal,target:sim.target(heading,pitch,x,z),map:mobile?mapOpen:held('Tab'),aim:heading})
 }
-const tick=1/60
+const tick=1/ticksPerSecond
 function frame(now){
   requestAnimationFrame(frame)
   if(state!=='playing'&&state!=='photo')return
@@ -629,6 +642,7 @@ function frame(now){
       const yaw=sim.player.yaw
       sim.step(tick,{move:mobile?throttle:held('KeyW')-held('KeyS'),turn:turn(),aim,pitch,
         fire:tap||trigger||held('Space'),shotOrigin:tap?shotOrigin:undefined})
+      metrics?.tick()
       followYaw=0
       if(mobile&&steering&&!zoom&&!aiming&&!independentAim){
         const delta=sim.player.yaw-yaw
@@ -643,4 +657,5 @@ function frame(now){
   }catch(error){fail(error)}
 }
 home()
+metrics?.view()
 requestAnimationFrame(frame)

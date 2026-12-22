@@ -15,7 +15,7 @@ import leverPCM from './audio-assets/lever.pcm'
 import slidePCM from './audio-assets/slide.pcm'
 import {atmosphere} from './conditions.js'
 
-const pack=typeof __MOBILE__!=='undefined'&&__MOBILE__?window.ironPack:null
+const pack=(typeof __MOBILE__!=='undefined'&&__MOBILE__)||(typeof __ONLINE__!=='undefined'&&__ONLINE__)?window.ironPack:null
 const weatherClips={port:thunderPCM,snow:snowPCM,forest:leavesPCM,dunes:gustPCM,foundry:steamPCM}
 
 // Reflection time, wet level, wind centre, high bed, high bed level.
