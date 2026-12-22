@@ -1,0 +1,48 @@
+# Iron Tempest · 钢铁雷雨
+
+**[简体中文](README.md)** · First-person tank defense for one player. **The game interface is in Simplified Chinese.**
+
+**[Play on mobile](https://williamyangcn.github.io/iron-tempest/mobile.html) · [Play on desktop](https://williamyangcn.github.io/iron-tempest/desktop.html)**　|　Download a single HTML file for offline play · [Mobile · 9.67 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [Desktop · about 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
+
+![A rainstorm over the harbor in Iron Tempest](media/harbor.webp)
+
+Rain lashes the breakwater. Through the downpour, you make out the barrel of a T-72B3M pointed straight at you. Bring up the sight and take the shot. While the gun reloads, check the minimap. The next tank may be slipping down a side street toward the base behind you.
+
+Take command of an M1E3 and clear every wave while protecting your base and keeping your tank in the fight. Choose **开始战斗** to start, or **选择关卡** to jump straight to any mission.
+
+## Every breach works both ways
+
+Blast a firing slit through a brick wall and you can catch a tank as it crosses the next intersection. You may have just given it a clean shot at your base, too. Steel walls stop shells cold. Before you round a corner, listen for tracks on the other side.
+
+**35 original missions across seven sectors** take you from a rain-soaked port through city streets, desert dunes, a snowy valley and dense woods, then into a steelworks and a maze of underground passages. A T-14 leads the charge in each sector’s fifth mission. Select **终局 7** to see all seven finales.
+
+<p align="center">
+  <a href="media/portrait.png"><img src="media/portrait.png" width="17%" alt="Portrait view from the tank with touch controls"></a>
+  <a href="media/landscape.png"><img src="media/landscape.png" width="80%" alt="The first enemy tank goes up in flames in landscape view"></a>
+</p>
+
+Line up a clear shot through the gunner’s sight to identify a target, check its range and see how much armor it has left. White-hot thermal imaging makes tanks stand out against a dark background. Walls still block your view.
+
+With stereo headphones on, choose **作战设置** (Settings) and **耳机** (Headphones). The sound preview plays a distant gun on your left, a closer one on your right, then your own cannon. HRTF spatial audio follows the turret as you turn. A shot rings out along the tunnel walls, while the echo off the valley comes back a beat later. Each sector opens on a different phrase of the original orchestral score. Extra percussion kicks in as the pressure mounts.
+
+## At the controls
+
+On a phone, play in portrait or landscape. While the battlefield loads, drag the sight onto the red target and tap **试射** to practice. The mission starts automatically. On desktop, allow the browser to capture your mouse for continuous turret rotation.
+
+| Action | Mobile | Desktop |
+| --- | --- | --- |
+| Drive and steer | Move the left stick | W / S to drive, A / D to turn |
+| Aim and recenter | Swipe horizontally, tap 回正 to face forward | Mouse or ← / →, Q to recenter |
+| Fire | Tap 开火, hold to keep firing, drag to adjust aim | Left click or Space |
+| Gunner’s sight and thermal view | Tap 开镜 for the sight or 白热 for thermal | Hold right click to aim, T to switch modes |
+| Tactical map | Tap the minimap to expand or close it | Hold Tab |
+| Pause | Tap the pause button | Esc or P |
+| Photo mode | Pause and choose 战地摄影 | F to enter or leave |
+
+Photo mode freezes the action. Drag to orbit the tank, pinch or use the mouse wheel to move closer, then choose **保存 PNG** to save the shot.
+
+Use a browser with **WebGL 2 and Web Audio**. Your first tap or click enables sound. For offline play, download either HTML file and open it in a browser that allows local pages to run scripts. Some phone file viewers only show a preview. If that happens, use the play links above.
+
+Your browser stores cleared missions, the selected mission and settings locally. Mobile and desktop have separate saves. Switching browsers, moving between online and offline play, or clearing site data can leave your previous save unavailable.
+
+[Build from source](docs/BUILD.md) · [Credits and licenses](CREDITS.md)

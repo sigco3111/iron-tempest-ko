@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>钢铁雷雨 · Iron Tempest</title>
+<style>
+body{margin:0;background:#101b21;color:#f8f4ec;font:1rem/1.6 system-ui,sans-serif}
+main{max-width:32rem;margin:12vh auto;padding:0 1.5rem}
+a{display:block;margin:1rem 0;padding:.8rem 1rem;background:#ffb451;color:#101b21;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>钢铁雷雨 · <span lang="en">Iron Tempest</span></h1>
+<p>如未自动进入游戏，请选择版本。<br><span lang="en">If the game doesn’t open, choose a version.</span></p>
+<a href="mobile.html">手机版 · <span lang="en">Mobile</span></a>
+<a href="desktop.html">桌面版 · <span lang="en">Desktop</span></a>
+</main>
+<script>
+const touch = matchMedia('(pointer: coarse)').matches
+const fine = matchMedia('(pointer: fine)').matches
+const narrow = matchMedia('(max-width: 768px)').matches
+const mobile = touch || (!fine && (navigator.maxTouchPoints > 0 || narrow))
+location.replace(mobile ? 'mobile.html' : 'desktop.html')
+</script>
+</body>
+</html>

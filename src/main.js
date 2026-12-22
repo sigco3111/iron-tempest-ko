@@ -1,0 +1,514 @@
+import {createUI} from './ui.js'
+import {createView} from './render.js'
+import {createAudio} from './audio.js'
+import {createSim} from './sim.js'
+import {LEVELS} from './levels.js'
+import {stageOf} from './conditions.js'
+import {photoGestures,mobileFullscreen} from './mobile-runtime.js'
+
+const mobile=typeof __MOBILE__!=='undefined'&&__MOBILE__
+const canvas=document.querySelector('#game'),root=document.querySelector('#ui')
+const storage=mobile?'iron-tempest.mobile.v1':'iron-tempest.v1'
+const defaults={mode:'headphones',volume:.8,music:.6,sfx:.9,quality:'high',sensitivity:1,shake:true}
+const validIndex=i=>Number.isInteger(i)&&i>=0&&i<LEVELS.length
+let saved
+try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
+const cleared=Array.isArray(saved?.cleared)?saved.cleared.filter(validIndex):[]
+let selected=validIndex(saved?.selected)?saved.selected:0
+const options={...defaults}
+for(const key of Object.keys(defaults)){
+  const value=saved?.options?.[key]
+  if(typeof value!==typeof defaults[key])continue
+  if(key==='mode'&&!['headphones','speakers','night'].includes(value))continue
+  if(key==='quality'&&!['ultra','high','low'].includes(value))continue
+  if(typeof value==='number'&&!(key==='sensitivity'?value>=.3&&value<=2:value>=0&&value<=1))continue
+  options[key]=value
+}
+function save(){
+  try{localStorage.setItem(storage,JSON.stringify({cleared,options,selected}))}catch{}
+}
+let state='menu',sim,view,audio,previewAudio,previewTimers=[]
+let aim=0,zoom=false,thermal=false,trigger=false,tap=false,activeInput=false,locked=false
+let lastClientX=null,photo,drag,quality,photoDirty
+let edgeTurn=0,edgeStart=0
+let last=0,elapsed=0,escapeAt=-Infinity
+const keys=new Set(),held=code=>keys.has(code)
+let throttle=0,steering=0,mapOpen=false,loadId=0,previewId=0
+const toggleScreen=mobile?mobileFullscreen(()=>ui.fullscreenHelp()):null
+const clearPhoto=mobile?photoGestures(canvas,()=>state==='photo',orbit):null
+const touch={
+  drive(move,turn){
+    if(state!=='playing'||mapOpen)return
+    throttle=move;steering=turn
+    if(move||turn)activeInput=true
+  },
+  aim(dx){
+    if(state!=='playing'||mapOpen||!dx)return
+    activeInput=true
+    aim+=dx*options.sensitivity*(zoom?.0019:.006)
+  },
+  fire(down){
+    if(state!=='playing'||mapOpen)return
+    trigger=down
+    if(down)activeInput=tap=true
+  },
+  zoom(){
+    if(state!=='playing'||mapOpen)return
+    activeInput=true
+    zoom=!zoom
+    if(!zoom)thermal=false
+  },
+  thermal(){
+    if(state!=='playing'||mapOpen)return
+    activeInput=zoom=true
+    thermal=!thermal
+  },
+  center(){
+    if(state!=='playing'||mapOpen)return
+    activeInput=true
+    aim=sim.player.yaw
+  },
+  map(){
+    if(state!=='playing')return
+    const open=!mapOpen
+    release()
+    mapOpen=open
+    activeInput=true
+  },
+  enterPhoto(){if(state==='paused')enterPhoto()}
+}
+const ui=createUI(root,LEVELS,{...touch,start,resume,restart:()=>start(LEVELS.indexOf(sim.level)),pause,home,preview,savePhoto,leavePhoto,
+  lens(name,value){photo[name]=value; photoDirty=true},
+  change(patch){
+    Object.assign(options,patch)
+    audio?.setOptions(options)
+    previewAudio?.setOptions(options)
+    save()
+  },
+  async fullscreen(){
+    if(mobile)return toggleScreen()
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    }catch{}
+  }
+})
+
+function stopPreview(){
+  if(mobile){
+    previewId++
+    ui.previewLoading(false)
+    window.ironPack.cancelUnlock?.()
+  }
+  previewTimers.forEach(clearTimeout)
+  previewTimers=[]
+  if(previewAudio&&state==='result')audio?.pause(false)
+  previewAudio?.destroy()
+  previewAudio=null
+}
+async function preview(theme='port'){
+  stopPreview()
+  if(mobile){
+    const id=previewId
+    ui.previewLoading(true)
+    try{
+      window.ironPack.unlock()
+      await window.ironPack.wait('audio',1,()=>{})
+      if(id!==previewId)return
+      ui.previewLoading(false)
+    }catch(error){
+      if(id===previewId){
+        stopPreview()
+        ui.previewLoading(false,'音效不完整，请重新载入')
+        console.error(error)
+      }
+      return
+    }
+  }
+  if(state==='result')audio.pause(true)
+  const a=previewAudio=createAudio()
+  a.setOptions(options)
+  a.unlock()
+  a.scene(theme)
+  a.update({x:0,z:0,yaw:0,speed:0,turn:0,threat:0,baseDanger:false,occlusion:()=>0,enemies:[],shells:[]})
+  a.shot(-104,-60,false)
+  previewTimers=[setTimeout(()=>a.shot(14,-5,false),1550),
+    setTimeout(()=>a.shot(0,0,true),3050),setTimeout(stopPreview,6900)]
+}
+root.addEventListener('click',e=>{
+  if(e.target.closest('[data-do="back"]'))stopPreview()
+},true)
+
+function capture(){
+  if(mobile||document.pointerLockElement===canvas)return
+  try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+}
+function release(){
+  keys.clear()
+  if(mobile){
+    throttle=steering=0
+    mapOpen=thermal=false
+    ui.resetTouch()
+    clearPhoto()
+  }
+  if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id)
+  drag=null
+  lastClientX=null
+  edgeTurn=0
+  activeInput=zoom=trigger=tap=false
+  locked=false
+  if(document.pointerLockElement===canvas)document.exitPointerLock()
+}
+function home(){
+  loadId++
+  state='menu'
+  release()
+  stopPreview()
+  audio?.destroy()
+  audio=null
+  view?.clear()
+  sim=null
+  ui.menu(selected,cleared,options)
+}
+function fail(error,message){
+  console.error(error)
+  state='error'
+  release()
+  audio?.destroy()
+  audio=null
+  if(mobile){window.ironPack.cancelUnlock?.();view?.clear()}
+  ui.error(message||'无法加载三维场景，请检查浏览器的 WebGL 2 与硬件加速设置。')
+}
+const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+async function start(i){
+  if(!validIndex(i)||state==='loading')return
+  const id=++loadId
+  const progress=(fraction,label)=>{if(id===loadId)ui.progress(fraction,label)}
+  state='loading'
+  selected=i
+  thermal=false
+  save()
+  stopPreview()
+  release()
+  capture()
+  ui.loading(i)
+  try{
+    audio?.destroy()
+    if(mobile){
+      audio=null
+      window.ironPack.unlock()
+      toggleScreen(true)
+      progress(0,'准备战区资源')
+      await Promise.all([paint(),view?.clear()])
+      if(id!==loadId)return
+      const level=LEVELS[i]
+      try{
+        await window.ironPack.wait(level.theme,stageOf(level.seed),f=>progress(.35*f,'准备战区资源'))
+      }catch(error){
+        if(id===loadId)fail(error,'战区资源不完整或无法解码，请重新载入完整的手机版文件。')
+        return
+      }
+      if(id!==loadId)return
+      progress(.35,'启动引擎与音效')
+      await paint()
+      if(id!==loadId)return
+    }
+    audio=createAudio()
+    audio.setOptions(options)
+    audio.unlock()
+    if(mobile)progress(.42,'组装装甲与火控')
+    await paint()
+    if(id!==loadId)return
+    if(view)view.clear()
+    else view=createView(canvas)
+    sim=createSim(i,handleEvent)
+    aim=sim.player.aim
+    audio.scene(sim.level.theme,{grid:sim.grid,blocks:sim.blocks,seed:sim.level.seed})
+    quality=options.quality
+    if(mobile){
+      progress(.52,'构建战场')
+      await paint()
+      if(id!==loadId)return
+      await view.load(sim,quality,f=>progress(.65+.21*f,'解码战区纹理'))
+      if(id!==loadId)return
+      progress(.87,'编译战区着色器')
+      await paint()
+      if(id!==loadId)return
+      await view.compile(sim,false)
+      if(id!==loadId)return
+      progress(.9,'编译驾驶舱着色器')
+      await paint()
+      if(id!==loadId)return
+      await view.compile(sim,true)
+      if(id!==loadId)return
+      progress(.93,'预热驾驶舱')
+      await paint()
+      if(id!==loadId)return
+      view.warmup(sim)
+      progress(.95,'绘制首帧')
+      await paint()
+      if(id!==loadId)return
+      view.frame(sim,0)
+      progress(1,'战场就绪')
+      await paint()
+    }else await view.load(sim,quality)
+    if(id!==loadId)return
+    ui.playing(i)
+    state='playing'
+    elapsed=0
+    last=performance.now()
+    audio.cue('start')
+    render(0)
+    if(document.hidden||!document.hasFocus())pause()
+  }catch(error){if(id===loadId)fail(error)}
+}
+function enterPhoto(){
+  state='photo'
+  release()
+  audio.pause(true)
+  aim=sim.player.aim
+  photo={yaw:sim.player.yaw+.68,pitch:.29,distance:11,focus:0,aperture:(mobile?quality!=='ultra':quality==='low')?0:.42}
+  ui.photo(photo,quality,sim.time)
+  drawPhoto()
+}
+function drawPhoto(){
+  view.frame(sim,0,{photo,aim:sim.player.aim,shake:false})
+  ui.photoReadout(photo)
+  photoDirty=false
+}
+function leavePhoto(){
+  if(state!=='photo'||document.hidden||!document.hasFocus())return
+  release()
+  state='paused'
+  resume()
+}
+function savePhoto(){
+  if(state!=='photo')return
+  drawPhoto()
+  const name='钢铁雷雨-'+sim.level.name+'-'+Date.now()+'.png'
+  canvas.toBlob(blob=>{
+    if(!blob){ui.photoError();return}
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download=name
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  },'image/png')
+}
+function orbit(x,y,z){
+  photo.yaw+=x
+  photo.pitch=Math.min(1.3,Math.max(.04,photo.pitch+y))
+  photo.distance=Math.min(24,Math.max(5,photo.distance+z))
+  photoDirty=true
+}
+function pause(){
+  if(state!=='playing'&&state!=='photo')return
+  state='paused'
+  release()
+  audio.pause(true)
+  ui.pause()
+}
+function resume(){
+  if(state!=='paused')return
+  stopPreview()
+  capture()
+  audio.pause(false)
+  activeInput=true
+  ui.playing(selected)
+  elapsed=0
+  last=performance.now()
+  state='playing'
+  render(0)
+}
+function result(){
+  state='result'
+  release()
+  const win=sim.status==='won'
+  if(win&&!cleared.includes(selected))cleared.push(selected)
+  audio.cue(win?'win':'lose')
+  ui.result(win,sim)
+  if(win&&selected<LEVELS.length-1)selected++
+  save()
+}
+function handleEvent(e){
+  view.event(e)
+  ui.event(e)
+  switch(e.type){
+    case 'shot':audio.shot(e.x,e.z,e.player);break
+    case 'impact':audio.impact(e.x,e.z,e.kind);break
+    case 'damage':audio.cue('hit');break
+    case 'pickup':audio.cue('pickup');break
+    case 'warning':audio.cue('ready');break
+  }
+}
+
+document.addEventListener('pointerlockchange',()=>{
+  lastClientX=null
+  edgeTurn=0
+  const wasLocked=locked
+  locked=document.pointerLockElement===canvas
+  if(locked&&state!=='playing'&&state!=='loading')release()
+  if(!locked&&wasLocked&&state==='playing'){
+    escapeAt=performance.now()
+    pause()
+  }
+})
+function suspend(){
+  if(mobile&&state!=='loading')stopPreview()
+  pause()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
+window.addEventListener('blur',suspend)
+function resize(){
+  edgeTurn=0
+  if(!mobile){view?.resize();photoDirty=true;return}
+  if(!view||!sim||!view.resize())return
+  ui.resetTouch()
+  clearPhoto()
+  if(state==='photo')drawPhoto()
+  else if(state==='playing')render(0)
+  else if(state==='paused'||state==='result')view.frame(sim,0,{shake:false})
+}
+window.addEventListener('resize',resize)
+if(mobile&&window.ResizeObserver)new ResizeObserver(resize).observe(canvas)
+window.addEventListener('pagehide',e=>{
+  if(e.persisted){suspend();return}
+  loadId++
+  stopPreview()
+  audio?.destroy()
+  view?.destroy()
+})
+const controls=['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyT','Space','Tab','ArrowLeft','ArrowRight']
+window.addEventListener('keydown',e=>{
+  if(e.code==='Escape'||e.code==='KeyP'){
+    if(e.repeat)return
+    if(e.code==='Escape'){
+      if(performance.now()-escapeAt<220)return
+      if(mobile&&state==='loading'){home();return}
+      stopPreview()
+      if(ui.onEscape())return
+    }
+    if(state==='playing'||state==='photo')pause()
+    else if(state==='paused')resume()
+    return
+  }
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.code==='KeyF'&&!e.repeat&&!document.hidden&&document.hasFocus()){
+    if(state==='playing')enterPhoto()
+    else if(state==='photo')leavePhoto()
+    return
+  }
+  if(state==='photo'){
+    if(e.code==='KeyH'&&!e.repeat)ui.togglePhoto()
+    if(e.target.tagName==='INPUT'||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Equal','Minus','NumpadAdd','NumpadSubtract'].includes(e.code))return
+    e.preventDefault()
+    if(!e.repeat)keys.add(e.code)
+    return
+  }
+  if(state!=='playing'||!controls.includes(e.code))return
+  e.preventDefault()
+  if(e.repeat&&!held(e.code))return
+  activeInput=true
+  if(e.code==='Tab'||e.code==='KeyQ')edgeTurn=0
+  if(e.code==='KeyQ')aim=sim.player.yaw
+  if(e.code==='KeyT'&&!e.repeat){
+    thermal=!thermal
+    if(!zoom)ui.event({type:'optic',label:thermal?'热成像已就绪 · 按住右键开镜':'已切换光学镜'})
+  }
+  if(e.code==='Space'&&!e.repeat)tap=true
+  keys.add(e.code)
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+canvas.addEventListener('contextmenu',e=>e.preventDefault())
+if(!mobile){
+canvas.addEventListener('pointerdown',e=>{
+  if(state!=='photo'||e.button!==0)return
+  canvas.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+})
+canvas.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  orbit((drag.x-e.clientX)*.005,(e.clientY-drag.y)*.004,0)
+  drag.x=e.clientX
+  drag.y=e.clientY
+})
+canvas.addEventListener('lostpointercapture',()=>{drag=null})
+canvas.addEventListener('wheel',e=>{
+  if(state!=='photo')return
+  e.preventDefault()
+  orbit(0,0,e.deltaY*(e.deltaMode ? .4 : .012))
+},{passive:false})
+canvas.addEventListener('mousedown',e=>{
+  if(state!=='playing')return
+  if(!locked)lastClientX=e.clientX
+  activeInput=true
+  if(e.button===0)trigger=tap=true
+  if(e.button===2)zoom=true
+  if(!locked)capture()
+})
+window.addEventListener('mouseup',e=>{
+  if(e.button===0)trigger=false
+  if(e.button===2)zoom=false
+})
+canvas.addEventListener('mouseleave',()=>{lastClientX=null;edgeTurn=0})
+window.addEventListener('mousemove',e=>{
+  if(state!=='playing'||(!locked&&e.target!==canvas))return
+  const dx=locked?e.movementX:lastClientX===null?0:e.clientX-lastClientX
+  if(!locked){
+    lastClientX=e.clientX
+    // Arm only on deliberate outward movement, never on menu or canvas entry.
+    const x=e.clientX/canvas.clientWidth
+    const side=x<.03?-1:x>.97?1:0
+    if(!side||x<0||x>=1||e.clientY<0||e.clientY>=canvas.clientHeight||held('Tab')||held('KeyQ'))edgeTurn=0
+    else if(dx*side>0||edgeTurn*side>0){
+      if(edgeTurn*side<=0)edgeStart=performance.now()
+      const depth=1-Math.min(x,1-x)/.03
+      edgeTurn=side*(.38+1.26*depth*depth)
+    }
+  }
+  if(!dx)return
+  activeInput=true
+  aim+=dx*.0027*options.sensitivity*(zoom?.37:1)
+})
+}
+const turn=()=>mobile?steering:Number(held('KeyD'))-Number(held('KeyA'))
+function render(dt){
+  const p=sim.player
+  audio.update({time:sim.time,x:p.x,z:p.z,yaw:p.aim,speed:Math.abs(p.speed)/13,turn:turn(),
+    threat:sim.threat,baseDanger:sim.baseDanger,occlusion:sim.occlusion,enemies:sim.enemies,shells:sim.shells})
+  view.frame(sim,dt,{aim:p.aim,zoom,thermal:zoom&&thermal,shake:options.shake,activeInput})
+  ui.hud(sim,{zoom,fov:mobile?view.fov:undefined,thermal:zoom&&thermal,target:zoom?sim.target():null,map:mobile?mapOpen:held('Tab'),aim:p.aim})
+}
+const tick=1/60
+function frame(now){
+  requestAnimationFrame(frame)
+  if(state!=='playing'&&state!=='photo')return
+  const dt=Math.min(.1,Math.max(0,(now-last)/1000))
+  last=now
+  try{
+    if(state==='photo'){
+      const x=held('ArrowRight')-held('ArrowLeft'),y=held('ArrowUp')-held('ArrowDown')
+      const z=(held('Minus')||held('NumpadSubtract'))-(held('Equal')||held('NumpadAdd'))
+      if(x||y||z)orbit(x*dt*1.3,y*dt*.8,z*dt*8)
+      if(photoDirty)drawPhoto()
+      return
+    }
+    elapsed+=dt
+    while(elapsed>=tick&&sim.status==='playing'){
+      if(edgeTurn&&now-edgeStart>=180)aim+=edgeTurn*tick*(zoom?.37:1)
+      aim+=(held('ArrowRight')-held('ArrowLeft'))*tick*(zoom?.55:1.73)
+      const yaw=sim.player.yaw
+      sim.step(tick,{move:mobile?throttle:held('KeyW')-held('KeyS'),turn:turn(),aim,fire:tap||trigger||held('Space')})
+      if(mobile&&steering&&!zoom){
+        const delta=sim.player.yaw-yaw
+        aim+=Math.atan2(Math.sin(delta),Math.cos(delta))
+      }
+      tap=false
+      elapsed-=tick
+    }
+    render(dt)
+    if(sim.status!=='playing')result()
+  }catch(error){fail(error)}
+}
+home()
+requestAnimationFrame(frame)
