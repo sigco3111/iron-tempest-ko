@@ -1,5 +1,5 @@
 import {LEVELS} from './levels.js'
-import {EYE_HEIGHT,REST_PITCH} from './aim.js'
+import {EYE_HEIGHT,REST_PITCH,clampPitch} from './aim.js'
 
 const cell=i=>(i-10)*9, index=x=>Math.floor(x/9+10.5)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -47,7 +47,7 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
   const enemies=[],shells=[],pickups=[],waveSize=2+Math.floor(levelIndex/12)
   const wallHeights=new Float32Array(21*21*4)
   const s={level,grid,blocks,wallHeights,base,player,enemies,shells,pickups,kills:0,total:level.total,
-    time:0,status:'playing',threat:0,baseDanger:false,step,occlusion,target,
+    time:0,status:'playing',threat:0,baseDanger:false,step,occlusion,target,sightAt,
     wave:0,waves:Math.ceil(level.total/waveSize),nextWave:0}
   const event=(type,props)=>onEvent({type,...props})
 
@@ -98,11 +98,12 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
     t.speed=0
     if(speed&&fits(t,x,z,t.yaw)) {t.x=x;t.z=z;t.speed=speed}
   }
-  function fire(t,origin=t) {
+  function fire(t,origin) {
     const own=t===player
     t.reload=t.reloadTime
     t.recoil=1
-    const shot={x:origin.x,y:own?EYE_HEIGHT:2.08,z:origin.z,yaw:t.aim,pitch:own?t.pitch:0,player:own}
+    const shot={x:origin?.x??t.x,y:own?EYE_HEIGHT:2.08,z:origin?.z??t.z,
+      yaw:origin?.yaw??t.aim,pitch:origin?.pitch??t.pitch??0,player:own}
     shells.push({id:++serial,...shot,power:own&&player.rank>=2?2:1})
     event('shot',{...shot,id:t.id})
   }
@@ -159,6 +160,14 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
   function target(yaw=player.aim,pitch=player.pitch,x=player.x,z=player.z){
     const {target:t}=trace({x,y:EYE_HEIGHT,z,yaw,pitch,player:true},Math.SQRT2*21*9)
     return t?{type:t.type,distance:dist({x,z},t),hp:t.hp,maxHp:t.maxHp}:null
+  }
+  function sightAt(t,x=player.x,z=player.z){
+    if(!enemies.includes(t))return null
+    const range=dist({x,z},t),pitch=Math.atan2(1.3-EYE_HEIGHT,range)
+    if(clampPitch(pitch)!==pitch)return null
+    const yaw=bearing({x,z},t)
+    const hit=trace({x,y:EYE_HEIGHT,z,yaw,pitch,player:true},range)
+    return hit.target===t?{yaw,pitch}:null
   }
   function flight(b,dt) {
     const {dx,dy,dz,first,wall,target}=trace(b,dt*(b.player?135:78))

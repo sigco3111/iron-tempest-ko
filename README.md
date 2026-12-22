@@ -4,7 +4,7 @@
 
 驾驶 M1E3，在这款第一人称坦克防守游戏中守住基地。
 
-**[手机上玩](https://williamyangcn.github.io/iron-tempest/mobile.html)　·　[电脑上玩](https://williamyangcn.github.io/iron-tempest/desktop.html)**　｜　离线单文件下载　[手机版 9.67 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [桌面版约 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
+**[手机上玩](https://williamyangcn.github.io/iron-tempest/mobile.html)　·　[电脑上玩](https://williamyangcn.github.io/iron-tempest/desktop.html)**　｜　离线单文件下载　[手机版 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [桌面版约 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
 
 ![雨中港口战区实景](media/harbor.webp)
 
@@ -42,7 +42,11 @@
 | 暂停 | 点暂停键 | Esc 或 P |
 | 战地摄影 | 暂停后点「战地摄影」 | F 进入或返回 |
 
-手机上只推摇杆时，炮塔跟随车身转向。按住瞄准区或开火键，或打开炮手镜，就能边转向边独立瞄准。
+手机版默认开启「点按瞄准」。轻点可见敌车即可对准一次，拖动微调，再手动开火。炮塔不会自动跟踪或开火。可在「作战设置」中关闭。
+
+持续推住摇杆时，右手拖动瞄准再移到开火键，炮口仍保持原方向。摇杆回中后，下次单手驾驶时炮塔又会随车转动。点按开火键时，手指挪动 4 像素以内不会改变瞄准方向。
+
+点射方向在按下开火键时确定。「作战设置」可单独调整开镜灵敏度，手机版默认 75%，电脑版默认 100%。
 
 行驶和转向时，瞄准中心保持稳定。开火、受击或炮弹掠过时仍能感到震动，但震动不会改变瞄准方向。可在「作战设置」中关闭「镜头震动」。
 

@@ -1,4 +1,4 @@
-import {REST_PITCH,MOUSE_GAIN,clampPitch,zoomScale,touchGain} from './aim.js'
+import {REST_PITCH,MOUSE_GAIN,clampPitch,zoomScale,touchGain,scopeScale} from './aim.js'
 import {createUI} from './ui.js'
 import {createView} from './render.js'
 import {createAudio} from './audio.js'
@@ -10,7 +10,8 @@ import {photoGestures,mobileFullscreen} from './mobile-runtime.js'
 const mobile=typeof __MOBILE__!=='undefined'&&__MOBILE__
 const canvas=document.querySelector('#game'),root=document.querySelector('#ui')
 const storage=mobile?'iron-tempest.mobile.v1':'iron-tempest.v1'
-const defaults={mode:'headphones',volume:.8,music:.6,sfx:.9,quality:'high',sensitivity:1,shake:true}
+const defaults={mode:'headphones',volume:.8,music:.6,sfx:.9,quality:'high',sensitivity:1,scopeSensitivity:mobile?.75:1,shake:true}
+if(mobile)defaults.tapAim=true
 const validIndex=i=>Number.isInteger(i)&&i>=0&&i<LEVELS.length
 let saved
 try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
@@ -22,7 +23,10 @@ for(const key of Object.keys(defaults)){
   if(typeof value!==typeof defaults[key])continue
   if(key==='mode'&&!['headphones','speakers','night'].includes(value))continue
   if(key==='quality'&&!['ultra','high','low'].includes(value))continue
-  if(typeof value==='number'&&!(key==='sensitivity'?value>=.3&&value<=2:value>=0&&value<=1))continue
+  if(typeof value==='number'){
+    const [min,max]=key==='sensitivity'?[.3,2]:key==='scopeSensitivity'?[.3,1.5]:[0,1]
+    if(!(value>=min&&value<=max))continue
+  }
   options[key]=value
 }
 function save(){
@@ -31,19 +35,25 @@ function save(){
 let state='menu',sim,view,audio,previewAudio,previewTimers=[],graphicsLost=false
 let aim=0,pitch=REST_PITCH,zoom=false,thermal=false,trigger=false,tap=false,activeInput=false,locked=false
 let cursor=null,photo,drag,quality,photoDirty
-let aiming=false
+let aiming=false,independentAim=false
 let last=0,elapsed=0,escapeAt=-Infinity
 let previousX,previousZ,followYaw=0
-const shotOrigin={x:0,z:0}
+const shotOrigin={x:0,z:0,yaw:0,pitch:REST_PITCH}
 const keys=new Set(),held=code=>keys.has(code)
 let throttle=0,steering=0,mapOpen=false,loadId=0,previewId=0
 const toggleScreen=mobile?mobileFullscreen(()=>ui.fullscreenHelp()):null
 const clearPhoto=mobile?photoGestures(canvas,()=>state==='photo',orbit):null
+function tapFire(){
+  activeInput=tap=true
+  shotOrigin.yaw=aim
+  shotOrigin.pitch=pitch
+}
 function moveSight(dx,dy,gain){
   if(!dx&&!dy)return
   activeInput=true
-  aim+=dx*gain*options.sensitivity
-  pitch=clampPitch(pitch-dy*gain*options.sensitivity)
+  gain*=options.sensitivity*scopeScale(view.lens,options.scopeSensitivity)
+  aim+=dx*gain
+  pitch=clampPitch(pitch-dy*gain)
 }
 const headingAt=t=>aim-followYaw*(1-t)
 function takeAim(){
@@ -58,19 +68,31 @@ const touch={
     if(state!=='playing'||mapOpen)return
     throttle=move;steering=turn
     if(move||turn)activeInput=true
+    else if(!aiming)independentAim=false
   },
   aimHeld(down){
     if(down)takeAim()
+    else if(!throttle&&!steering)independentAim=false
     aiming=down
   },
   aim(dx,dy){
     if(state!=='playing'||mapOpen)return
+    if(dx||dy)independentAim=true
     moveSight(dx,dy,touchGain(canvas.clientHeight,view.fov))
+  },
+  tapAim(x,y){
+    if(!mobile||!options.tapAim||state!=='playing'||mapOpen)return
+    const target=view.pickAim(sim,x,y,zoom)
+    if(!target)return
+    activeInput=independentAim=true
+    followYaw=0
+    aim=target.yaw
+    pitch=target.pitch
   },
   fire(down){
     if(state!=='playing'||mapOpen)return
     trigger=down
-    if(down)activeInput=tap=true
+    if(down)tapFire()
   },
   zoom(){
     if(state!=='playing'||mapOpen)return
@@ -88,6 +110,7 @@ const touch={
   center(){
     if(state!=='playing'||mapOpen)return
     activeInput=true
+    independentAim=false
     aim=sim.player.yaw
     pitch=REST_PITCH
     followYaw=0
@@ -171,6 +194,7 @@ function release(){
   keys.clear()
   if(mobile){
     throttle=steering=0
+    independentAim=false
     mapOpen=thermal=false
     ui.resetTouch()
     clearPhoto()
@@ -486,7 +510,7 @@ window.addEventListener('keydown',e=>{
     thermal=!thermal
     if(!zoom)ui.event({type:'optic',label:thermal?'热成像已就绪 · 按住右键开镜':'已切换光学镜'})
   }
-  if(e.code==='Space'&&!e.repeat)tap=true
+  if(e.code==='Space'&&!e.repeat)tapFire()
   keys.add(e.code)
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
@@ -513,7 +537,7 @@ canvas.addEventListener('mousedown',e=>{
   if(state!=='playing')return
   if(!locked)cursor={x:e.clientX,y:e.clientY}
   activeInput=true
-  if(e.button===0)trigger=tap=true
+  if(e.button===0){trigger=true;tapFire()}
   if(e.button===2)zoom=true
   if(!locked)capture()
 })
@@ -583,7 +607,7 @@ function frame(now){
       sim.step(tick,{move:mobile?throttle:held('KeyW')-held('KeyS'),turn:turn(),aim,pitch,
         fire:tap||trigger||held('Space'),shotOrigin:tap?shotOrigin:undefined})
       followYaw=0
-      if(mobile&&steering&&!zoom&&!aiming){
+      if(mobile&&steering&&!zoom&&!aiming&&!independentAim){
         const delta=sim.player.yaw-yaw
         followYaw=Math.atan2(Math.sin(delta),Math.cos(delta))
         aim+=followYaw

@@ -44,9 +44,13 @@ npx playwright-core install webkit
 node tools/mobile-check.mjs --webkit
 ```
 
-The desktop check covers two-axis aiming, recentering and, when the pointer is free, stopping at the screen edge and repositioning with Shift. The Chrome mobile check also tests aiming while steering.
+The desktop check covers two-axis aiming, recentering and, when the pointer is free, stopping at the screen edge and repositioning with Shift. The Chrome mobile simulation also checks independent aiming while steering and verifies that tapping a visible tank centers the sight without firing.
 
-桌面检查覆盖双轴瞄准、回正，以及指针未锁定时的悬边静止和 Shift 复位，手机 Chrome 检查还会验证转向时独立拖动瞄准。
+桌面检查覆盖双轴瞄准、回正，以及指针未锁定时的悬边静止和 Shift 复位，Chrome 模拟手机操作时，还会验证转向时独立拖动瞄准，以及轻点可见敌车后准星对准且未开火。
+
+Check scoped sensitivity separately (75% by default on mobile, 100% on desktop). Press fire and immediately turn away. The first shot should keep the original bearing and elevation. On mobile, keep steering while moving your aiming thumb to the fire button. The sight should hold its bearing. Center the stick, then steer one-handed to check that the turret follows again.
+
+单独检查开镜灵敏度（手机版默认 75%，电脑版默认 100%）。按下开火键后立即转向，首发应保留按下时的水平角和俯仰角。手机上持续转动车体，右手从瞄准区移到开火键时炮口应保持方向。摇杆回中后再单手转向，炮塔应恢复随车转动。
 
 When `WEBGL_lose_context` is available, `tools/mobile-check.mjs` interrupts WebGL, restores the context, resumes the battle and checks a white-hot frame by reading back pixels. It reports a skip if the extension is unavailable. When upgrading Three.js from r180, review the custom compilation readiness check (`currentProgram.isReady()`) and the mobile shader branches in `src/render.js`.
 

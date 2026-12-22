@@ -2,7 +2,7 @@
 
 **[简体中文](README.md)** · First-person tank defense for one player. **The game interface is in Simplified Chinese.**
 
-**[Play on mobile](https://williamyangcn.github.io/iron-tempest/mobile.html) · [Play on desktop](https://williamyangcn.github.io/iron-tempest/desktop.html)**　|　Download a single HTML file for offline play · [Mobile · 9.67 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [Desktop · about 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
+**[Play on mobile](https://williamyangcn.github.io/iron-tempest/mobile.html) · [Play on desktop](https://williamyangcn.github.io/iron-tempest/desktop.html)**　|　Download a single HTML file for offline play · [Mobile · 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [Desktop · about 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
 
 ![A rainstorm over the harbor in Iron Tempest](media/harbor.webp)
 
@@ -40,7 +40,11 @@ On a phone, play in portrait or landscape. Retry the same mission from the pause
 | Pause | Tap the pause button | Esc or P |
 | Photo mode | Pause and choose 战地摄影 | F to enter or leave |
 
-On mobile, the turret follows the hull when you use the joystick alone. Keep a finger on the aiming area or fire button, or zoom in, to aim independently while turning.
+On mobile, **点按瞄准** (Tap to aim) is on by default. Tap a visible enemy once to aim, drag to fine-tune, then press fire. The gun won’t track or fire automatically. Turn this off in **作战设置** (Settings).
+
+Keep the stick pushed while you aim. The gun holds its bearing as you lift your thumb to tap **开火**. Center the stick to restore turret follow the next time you steer one-handed. A slip of up to 4 pixels when tapping fire won’t shift your aim.
+
+The first shot takes its direction when you press fire. Adjust scoped sensitivity separately in **作战设置** (Settings). It defaults to 75% on mobile and 100% on desktop.
 
 The center of the sight stays steady as you drive and turn. You can still feel the shake from firing, hits and near misses without it throwing off your aim. Turn off **镜头震动** in settings to disable the effect.
 

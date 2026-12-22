@@ -7,3 +7,4 @@ export const clampPitch=pitch=>Math.max(-limit,Math.min(limit,pitch))
 const halfField=fov=>Math.tan(fov*Math.PI/360)
 export const zoomScale=fov=>halfField(fov)/halfField(62)
 export const touchGain=(height,fov)=>2*halfField(fov)/height
+export const scopeScale=(lens,sensitivity)=>1+lens*(sensitivity-1)

@@ -157,7 +157,7 @@ export function createView(canvas){
   const luminous=Object.fromEntries(Object.entries(lootColors).map(([k,color])=>[k,new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(2.7),toneMapped:false})]))
   const muzzle=new T.Vector3(),centre=new T.Vector3()
   const orbit=new T.PerspectiveCamera(51,1,.075,1600)
-  let zoomTime,shotAge
+  let zoomTime,lens=0,shotAge
   let scene,world,fx,high,ultra,intro,kick,shock,roll,elapsed,sensor,optics
   let warmupGroup,warmupWreck
   let shade,skyFill,afterglow,wetTime
@@ -242,7 +242,7 @@ export function createView(canvas){
     shade=1;afterglow=wetTime=bounce.intensity=0
     intro=s.time===0
     kick=shock=roll=elapsed=0
-    zoomTime=0
+    zoomTime=lens=0
     shotAge=1
     flash.intensity=0
     camera.fov=62;camera.updateProjectionMatrix()
@@ -397,6 +397,44 @@ export function createView(canvas){
     optics?.finish(orbit,world,wetTime,false,1,elapsed,0,
       photo.focus||orbit.position.distanceTo(centre),photo.aperture)
   }
+  function pickAim(s,clientX,clientY,zoom){
+    if(!scene)return null
+    const {left,top,width:w,height:h}=canvas.getBoundingClientRect()
+    const x=clientX-left-w/2,y=clientY-top-h/2
+    const inside=(u,v)=>Math.abs(u)<=w/2&&Math.abs(v)<=h/2&&(!zoom||Math.hypot(u,v)<=Math.min(w,h)*.445)
+    if(!inside(x,y))return null
+    const point=new T.Vector3(),eye=camera.position
+    let best=Infinity,result=null
+    for(const t of s.enemies){
+      point.set(t.x,1.3,t.z).applyMatrix4(camera.matrixWorldInverse)
+      const depth=-point.z
+      if(depth<camera.near||depth>camera.far)continue
+      point.applyMatrix4(camera.projectionMatrix)
+      const u=point.x*w/2,v=-point.y*h/2
+      // Estimate the visible hull width from its aspect, in CSS pixels.
+      const angle=t.yaw-Math.atan2(t.x-eye.x,eye.z-t.z)
+      const scale=h*camera.projectionMatrix.elements[5]/(2*depth)
+      const rx=Math.max(19,8+scale*(1.89*Math.abs(Math.cos(angle))+3.57*Math.abs(Math.sin(angle))))
+      const ry=Math.max(19,8+scale*1.3)
+      const distance=Math.hypot(x-u,y-v)
+      if(distance>=best)continue
+      if(inside(u,v)){
+        if(Math.hypot((x-u)/rx,(y-v)/ry)>1)continue
+      }else{
+        // No touch padding beyond the rim. Require a hit on the exposed mesh.
+        const model=tanks.get(t.id)
+        if(!model)continue
+        const ray=new T.Raycaster()
+        ray.setFromCamera({x:2*x/w,y:-2*y/h},camera)
+        if(!ray.intersectObject(model.root).length)continue
+      }
+      let sight=s.sightAt(t,eye.x,eye.z)
+      // The fly-in camera is offset from the actual firing position.
+      if(intro&&sight)sight=s.sightAt(t)
+      if(sight){best=distance;result=sight}
+    }
+    return result
+  }
   function frame(s,dt,{x=s.player.x,z=s.player.z,aim=s.player.aim,pitch=s.player.pitch??REST_PITCH,zoom=false,thermal=false,shake=true,activeInput=false,photo=null}={}){
     if(!scene)return
     if(photo){photograph(s,photo);return}
@@ -404,7 +442,7 @@ export function createView(canvas){
     const p=s.player
     if(activeInput||zoom||p.speed||p.recoil||s.time>=1.84||Math.abs(aim)>.001||Math.abs(pitch-REST_PITCH)>.001)intro=false
     zoomTime=clamp(zoomTime+dt*(zoom?7.6:-9),0,1)
-    const lens=zoomTime*zoomTime*(3-2*zoomTime)
+    lens=zoomTime*zoomTime*(3-2*zoomTime)
     const fov=62-39*lens+portrait*(intro?22:12-9*lens)
     const cockpitVisible=!intro&&!zoom&&lens<.075
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
@@ -535,5 +573,5 @@ export function createView(canvas){
     for(const resource of [crate,beacon,metal,char,...Object.values(luminous)])resource.dispose()
     renderer.dispose()
   }
-  return {load,compile,warmup,warmSensor,restart,frame,event,resize,releaseGPU,clear,destroy,get fov(){return intro?62+12*portrait:camera.fov}}
+  return {load,compile,warmup,warmSensor,restart,frame,pickAim,event,resize,releaseGPU,clear,destroy,get fov(){return intro?62+12*portrait:camera.fov},get lens(){return lens}}
 }

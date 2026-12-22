@@ -36,12 +36,18 @@ async function multiTouch(page,tap){
   assert.equal(before.speed,0)
   assert.equal(before.bearing,'正前')
   await send('touchStart',stick,fire)
+  await send('touchMove',stick,{...fire,x:fire.x-3})
+  await page.waitForFunction(()=>parseFloat(document.querySelector('.it-load b').textContent)>0)
+  assert.equal((await page.evaluate(hud)).bearing,'正前')
+  // Only the first 4 px of the entire fire gesture are ignored.
+  await send('touchMove',stick,{...fire,x:fire.x-45})
+  await page.waitForFunction(()=>document.querySelector('[data-touch=center] small').textContent==='右7°')
   await send('touchMove',{...stick,y:stick.y-52},{...fire,x:fire.x-90})
   await page.waitForFunction(()=>parseInt(document.querySelector('.it-speed span').textContent,10)>0&&
     document.querySelector('[data-touch=center] small').textContent!=='正前'&&
     parseFloat(document.querySelector('.it-load b').textContent)>0)
   const moving=await page.evaluate(hud)
-  assert.equal(moving.bearing,'右16°')
+  assert.equal(moving.bearing,'右15°')
   await send('touchCancel')
   // A stuck trigger fires again in the very simulation step that clears reload.
   await page.waitForFunction(ready)
@@ -53,11 +59,33 @@ async function multiTouch(page,tap){
   console.log('two fingers and cancel',moving,stopped)
 
   const aim=await center('#game',3)
-  await send('touchStart',stick,aim)
-  await send('touchMove',{...stick,x:stick.x+52},{...aim,x:aim.x+90,y:aim.y-40})
-  // With the right finger down the hull turns independently of the reticle.
-  await page.waitForFunction(()=>/^右([2-9]\d|1\d\d)°$/.test(document.querySelector('[data-touch=center] small').textContent),null,{timeout:3000})
-  await send('touchCancel')
+  // Keep the stick pressed independently while the aiming finger lifts to fire.
+  await page.mouse.move(stick.x,stick.y)
+  await page.mouse.down()
+  let touching=false
+  try{
+    await send('touchStart',aim)
+    touching=true
+    // Free aiming responds immediately, including movements below 4 px.
+    await send('touchMove',{...aim,x:aim.x-3})
+    await page.waitForFunction(()=>document.querySelector('[data-touch=center] small').textContent==='右16°')
+    await page.mouse.move(stick.x+52,stick.y)
+    await send('touchMove',{...aim,x:aim.x+90,y:aim.y-40})
+    const waitBearing=degrees=>page.waitForFunction(min=>{
+      const text=document.querySelector('[data-touch=center] small').textContent
+      return Number(text.match(/^右(\d+)°$/)?.[1])>=min
+    },degrees,{timeout:3000})
+    await waitBearing(20)
+    await send('touchEnd')
+    touching=false
+    const lifted=(await page.evaluate(hud)).bearing
+    await waitBearing(parseInt(lifted.slice(1),10)+20)
+    console.log('hull turning after aim release',lifted,(await page.evaluate(hud)).bearing)
+  }finally{
+    await page.mouse.up()
+    if(touching)await send('touchCancel')
+  }
+  assert.equal(await page.locator('[data-touch].held').count(),0)
   await tap('pause')
   await tap('enterPhoto')
   const read=()=>({distance:parseFloat(document.querySelector('.it-orbit').textContent),scale:visualViewport.scale})
@@ -140,9 +168,19 @@ try{
   if(!useWebKit){
     const cdp=await page.context().newCDPSession(page)
     const drag=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+    // Move the first tank 80 CSS pixels left of center, then tap its visible hull.
+    await drag('touchStart',{x:195,y:422})
+    await drag('touchMove',{x:275,y:422})
+    await drag('touchEnd')
+    const bearing=page.locator('[data-touch=center] small')
+    await bearing.filter({hasText:'左8°'}).waitFor()
+    await page.touchscreen.tap(114,430)
+    await bearing.filter({hasText:'正前'}).waitFor()
     await touch('[data-touch=zoom]')
     const range=page.locator('.it-ranging')
     await range.waitFor()
+    assert.equal(await page.locator('.it-load b').textContent(),'就绪')
+    console.log('tap reacquired visible tank without firing')
     await drag('touchStart',{x:195,y:422})
     await drag('touchMove',{x:195,y:220})
     await drag('touchEnd')

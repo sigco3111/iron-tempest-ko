@@ -194,6 +194,39 @@ test('sight picks the nearest hull, respects cover and returns metres',()=>{
   assert.equal(s.target().hp,1)
 })
 
+test('tap aiming checks the displayed position, live targets and pitch without changing aim',()=>{
+  const s=createSim(0),t=s.enemies[0]
+  Object.assign(s.player,{x:4,aim:.2,pitch:.1})
+  const before={...s.player}
+  const sight=s.sightAt(t,0,54)
+  assert.deepEqual(sight,{yaw:0,pitch:Math.atan2(1.3-EYE_HEIGHT,54)})
+  assert.equal(s.target(sight.yaw,sight.pitch,0,54).type,t.type)
+  assert.equal(s.sightAt(t).yaw,Math.atan2(-4,54))
+  assert.equal(s.sightAt(t,0,3),null)
+  assert.deepEqual(s.player,before)
+  s.enemies.pop()
+  assert.equal(s.sightAt(t),null)
+})
+
+test('tap aiming rejects covered enemies and picks only the first tank on the ray',()=>{
+  const s=createSim(0),t=s.enemies[0]
+  s.grid[15][10]='S'
+  assert.equal(s.sightAt(t),null)
+  s.grid[15][10]='B'
+  s.blocks[15][10]=4
+  assert.equal(s.sightAt(t,-1,54),null)
+  assert.ok(s.sightAt(t,1,54))
+  s.player.x=-1
+  s.step(tick,{fire:true})
+  run(s,.1)
+  assert.equal(s.blocks[15][10],0)
+  assert.ok(s.sightAt(t))
+  const front={...t,x:0,z:27}
+  s.enemies.push(front)
+  assert.equal(s.sightAt(t),null)
+  assert.ok(s.sightAt(front))
+})
+
 test('sight and shell share pitch, and turning after firing cannot redirect a round',()=>{
   const events=[],s=createSim(0,e=>events.push(e))
   assert.equal(s.player.pitch,REST_PITCH)
@@ -227,6 +260,23 @@ test('a moving gunner can fire from the displayed sight without changing vehicle
     assert.equal(shot.z,54)
     run(s,.5)
     assert.equal(s.kills,shotOrigin?1:0)
+  }
+})
+
+test('a tap keeps the trigger direction while held fire follows the current sight',()=>{
+  for(const pitch of [REST_PITCH,0]){
+    const events=[],s=createSim(0,e=>events.push(e))
+    const shotOrigin={x:0,z:54,yaw:0,pitch}
+    const next={aim:.32,pitch:.11,fire:true}
+    s.step(tick,{...next,shotOrigin})
+    assert.deepEqual([s.player.aim,s.player.pitch,s.player.yaw],[next.aim,next.pitch,0])
+    const direction=b=>[b.yaw,b.pitch]
+    assert.deepEqual(direction(s.shells[0]),[0,pitch])
+    run(s,1.3,()=>next)
+    const shots=events.filter(e=>e.type==='shot'&&e.player)
+    assert.deepEqual(shots.map(direction),[[0,pitch],[next.aim,next.pitch]])
+    assert.deepEqual(direction(s.shells[0]),[next.aim,next.pitch])
+    assert.equal(s.kills,pitch===0?0:1)
   }
 })
 

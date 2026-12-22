@@ -29,6 +29,7 @@ export function bindTouch(root,actions) {
     const p=pointers.get(e.pointerId)
     if(!p) return
     const dx=e.clientX-p.x,dy=e.clientY-p.y
+    if(p.tap&&Math.hypot(e.clientX-p.tap.x,e.clientY-p.tap.y)>4)p.tap=null
     if(p.key==='stick') {
       const length=Math.hypot(dx,dy)
       const scale=1/Math.max(length,p.radius)
@@ -36,7 +37,13 @@ export function bindTouch(root,actions) {
       const gain=Math.max(0,Math.min(1,(length-4)/(p.radius-4)))/Math.max(1,length)
       actions.drive(-dy*gain,dx*gain)
     } else if(p.key==='fire'||p.key==='aim') {
-      actions.aim(dx,dy)
+      if(p.key==='fire'&&!p.dragging) {
+        const length=Math.hypot(dx,dy)
+        if(length<=4) return
+        p.dragging=true
+        const gain=(length-4)/length
+        actions.aim(dx*gain,dy*gain)
+      } else actions.aim(dx,dy)
       p.x=e.clientX
       p.y=e.clientY
     }
@@ -51,6 +58,8 @@ export function bindTouch(root,actions) {
     const key=el.dataset.touch||'aim'
     if([...pointers.values()].some(p=>p.key===key)) return
     const p={key,el,x:e.clientX,y:e.clientY}
+    if(key==='aim'&&(e.pointerType==='touch'||e.pointerType==='pen'))
+      p.tap={x:p.x,y:p.y,start:e.timeStamp}
     pointers.set(e.pointerId,p)
     if(key==='aim'||key==='fire') actions.aimHeld(true)
     el.setPointerCapture(e.pointerId)
@@ -65,7 +74,13 @@ export function bindTouch(root,actions) {
     else if(key!=='aim') actions[key]()
   })
   root.addEventListener('pointermove',move)
-  for(const event of ['pointerup','pointercancel','lostpointercapture'])
+  root.addEventListener('pointerup',e=>{
+    const tap=pointers.get(e.pointerId)?.tap
+    if(tap&&e.timeStamp-tap.start<260&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=4)
+      actions.tapAim(e.clientX,e.clientY)
+    release(e.pointerId)
+  })
+  for(const event of ['pointercancel','lostpointercapture'])
     root.addEventListener(event,e=>release(e.pointerId))
   window.addEventListener('blur',resetTouch)
   document.addEventListener('visibilitychange',resetTouch)
@@ -103,7 +118,7 @@ export function briefing(root,title,subtitle,back) {
   range.onlostpointercapture=e=>{ if(id===e.pointerId) id=null }
   root.querySelector('.it-training button').onclick=()=>{
     const hit=Math.abs(reticle.offsetLeft-target.offsetLeft)<=target.offsetWidth/2
-    root.querySelector('.it-tip').textContent=hit?'命中！实战按住开火可连续射击':'未命中，左右拖动准星再试一次'
+    root.querySelector('.it-tip').textContent=hit?'命中！开启点按瞄准后，点敌车再按开火':'未命中，左右拖动准星再试一次'
     if(hit) target.style.left=target.offsetLeft>range.clientWidth/2?'24%':'76%'
   }
 }

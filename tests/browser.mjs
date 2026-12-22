@@ -91,6 +91,12 @@ try{
     await page.locator('[data-key="quality"][data-value="low"]').click()
     assert.equal(await page.locator('[data-key="quality"][aria-pressed=true]').getAttribute('data-value'),'low')
   }
+  const scopeSlider=page.locator('[data-setting=scopeSensitivity]')
+  assert.deepEqual(await scopeSlider.evaluate(el=>[el.min,el.max,el.value]),['0.3','1.5','1'])
+  await scopeSlider.press('End')
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('iron-tempest.v1')).options.scopeSensitivity),1.5)
+  assert.equal(await page.locator('[data-setting=sensitivity]').inputValue(),'1')
+  await scopeSlider.evaluate(el=>{el.value='1';el.dispatchEvent(new Event('input',{bubbles:true}))})
   await shot('settings')
   await page.locator('[data-key="mode"][data-value="speakers"]').click()
   assert.equal(await page.locator('[data-key="mode"][aria-pressed=true]').getAttribute('data-value'),'speakers')
@@ -210,7 +216,13 @@ try{
   await page.keyboard.up('Tab')
   await page.locator('.it-map.it-big').waitFor({state:'hidden'})
   await key('q')
-  await key('Space')
+  // Fire and flick away in the same task, before another physics step can run.
+  await page.locator('#game').evaluate(el=>{
+    const mouse=(type,x,dx)=>el.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:x,clientY:670,movementX:dx}))
+    mouse('mousedown',835,0)
+    mouse('mouseup',835,0)
+    mouse('mousemove',320,-515)
+  })
   await shot('fire')
   await remaining(4)
   await shot('hit')

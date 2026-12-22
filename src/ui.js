@@ -127,6 +127,8 @@ export function createUI(root,levels,actions) {
       <div class="it-audition"><select aria-label="试听战区">${Object.entries(zones).map(([key,name])=>`<option value="${key}" ${levels[selected].theme===key?'selected':''}>${name}</option>`).join('')}</select>
       <small>左远炮 → 右近炮 → 主炮</small>${button('preview','试听空间音效',headphones,'it-preview')}</div>
       ${slider('sensitivity','瞄准灵敏度',.3,2)}
+      ${slider('scopeSensitivity','开镜灵敏度',.3,1.5)}
+      ${mobile?line('点按瞄准',choices('tapAim',[[true,'开'],[false,'关']])):''}
       ${line('镜头震动',choices('shake',[[true,'开'],[false,'关']]))}
       ${line('画质',choices('quality',mobile?[['ultra','清晰'],['high','均衡'],['low','省电']]:[['ultra','极高'],['high','高'],['low','轻量']]))}
       <p>${mobile?'画质在下次进入战场时生效。清晰模式支持摄影景深，发热或卡顿时可切换为省电。':'极高画质最多渲染 4K 像素量，适合高性能显卡。画质变更在下次载入关卡时生效。战斗中按 F 进入战地摄影，高和极高画质可调景深。'}</p>
@@ -135,8 +137,9 @@ export function createUI(root,levels,actions) {
   function guide() {
     const rows=mobile?[
       ['左摇杆','上下前进倒车，左右转动车体'],
+      ['点按瞄准','轻点可见敌车对准一次，滑动微调，再手动开火。可在作战设置中关闭'],
       ['滑动画面','左右转炮，上滑抬高，下滑压低。回正键对齐车头并恢复初始仰角'],
-      ['开火','点按单发，按住连射，拖动微调瞄准'],
+      ['开火','点按单发，按下时确定方向。按住连射，拖动微调'],
       ['开镜','放大观察，对准敌车查看距离和装甲'],
       ['白热','开启热成像，再点切回光学镜'],
       ['小地图','点按展开，再点收起'],
@@ -148,7 +151,7 @@ export function createUI(root,levels,actions) {
     ]
     overlay('guide','操作指南',`<div class="it-options"><h3>守住基地，消灭所有敌军。</h3>
       ${rows.map(([key,text])=>`<div class="it-row"><kbd>${key}</kbd>${text}</div>`).join('')}
-      <p>准星固定在画面中央，对准敌车时变红。开镜后可小幅微调。</p>
+      <p>准星固定在画面中央，对准敌车时变红。开镜后小幅移动即可细瞄，可在作战设置中单独调整开镜灵敏度。</p>
       ${mobile?'':`<p>M1E3 炮手镜可辨识 ${Object.values(models).join('、')}。准星对准无遮挡的敌车时，右侧显示车型、距离和剩余装甲。</p><p>鼠标未锁定时，按住 Shift 将指针移回画面中间，松开后继续瞄准。</p>`}${legend()}</div>`)
   }
   function legend(compact=false) {
@@ -190,7 +193,7 @@ export function createUI(root,levels,actions) {
       case 'mute': change({volume:opts.volume?0:volume});refreshCorner();break
       case 'preview': actions.preview($('.it-audition select').value); break
       case 'opt':
-        change({[prop]:prop==='shake'?value==='true':value})
+        change({[prop]:typeof opts[prop]==='boolean'?value==='true':value})
         for(const el of b.parentNode.children) el.setAttribute('aria-pressed',el===b)
         break
       default: actions[key]?.()
@@ -623,11 +626,11 @@ function drawSight(c,w,h,yaw,zoom,p,hit,flash,damageYaw,onTarget) {
   }
   const color=onTarget?'#ff614f':white
   c.beginPath()
-  for(let i=0;i<4;i++) { line(0,-5,0,-13);c.rotate(Math.PI/2) }
-  c.strokeStyle='#081015db';c.lineWidth=3.5;c.stroke()
+  for(let i=0;i<4;i++) { line(0,-3.5,0,-9);c.rotate(Math.PI/2) }
+  c.strokeStyle='#081015db';c.lineWidth=3;c.stroke()
   c.strokeStyle=color;c.lineWidth=onTarget?2:1.5;c.stroke()
-  c.fillStyle='#081015';c.fillRect(-2.5,-2.5,5,5)
-  c.fillStyle=onTarget?color:amber;c.fillRect(-1.5,-1.5,3,3)
+  c.fillStyle='#081015';c.fillRect(-2,-2,4,4)
+  c.fillStyle=onTarget?color:amber;c.fillRect(-1,-1,2,2)
   if(hit) {
     c.beginPath()
     for(let i=0;i<4;i++) { line(7,7,15,15);c.rotate(Math.PI/2) }
