@@ -1,4 +1,5 @@
 import {LEVELS} from './levels.js'
+import {EYE_HEIGHT,REST_PITCH} from './aim.js'
 
 const cell=i=>(i-10)*9, index=x=>Math.floor(x/9+10.5)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -10,8 +11,8 @@ const types={
   t90:[2,7.1,3.8], t14:[3,6.8,3.3]
 }
 
-// First entry into an axis-aligned rectangle along a finite segment.
-function hit(x,z,dx,dz,w,h) {
+// Clip the entire segment against each slab, including entry through the roof.
+function hit(x,z,dx,dz,w,h,y=0,dy=0,bottom=0,top=Infinity) {
   let lo=0,hi=1
   if(dx===0){if(Math.abs(x)>w) return Infinity}
   else {
@@ -21,6 +22,11 @@ function hit(x,z,dx,dz,w,h) {
   if(dz===0){if(Math.abs(z)>h) return Infinity}
   else {
     const a=(-h-z)/dz,b=(h-z)/dz
+    lo=Math.max(lo,Math.min(a,b)); hi=Math.min(hi,Math.max(a,b))
+  }
+  if(dy===0){if(y<bottom||y>top)return Infinity}
+  else {
+    const a=(bottom-y)/dy,b=(top-y)/dy
     lo=Math.max(lo,Math.min(a,b)); hi=Math.min(hi,Math.max(a,b))
   }
   return lo<=hi?lo:Infinity
@@ -37,14 +43,15 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
     return {id:++serial,type,x,z,yaw,aim:yaw,hp:maxHp,maxHp,speed:0,recoil:0,
       reload:0,reloadTime:type==='m1'?reloadTime:reloadTime-.73*difficulty}
   }
-  const player=Object.assign(tank('m1',0,54,0),{shield:6,rank:0})
+  const player=Object.assign(tank('m1',0,54,0),{shield:6,rank:0,pitch:REST_PITCH})
   const enemies=[],shells=[],pickups=[],waveSize=2+Math.floor(levelIndex/12)
-  const s={level,grid,blocks,base,player,enemies,shells,pickups,kills:0,total:level.total,
+  const wallHeights=new Float32Array(21*21*4)
+  const s={level,grid,blocks,wallHeights,base,player,enemies,shells,pickups,kills:0,total:level.total,
     time:0,status:'playing',threat:0,baseDanger:false,step,occlusion,target,
     wave:0,waves:Math.ceil(level.total/waveSize),nextWave:0}
   const event=(type,props)=>onEvent({type,...props})
 
-  function terrain(x,z,dx,dz,pad=0,drive=false) {
+  function terrain(x,z,dx,dz,pad=0,drive=false,y=0,dy=0) {
     let first=Infinity,obstacle
     const x0=Math.max(0,index(Math.min(x,x+dx)-pad)),x1=Math.min(20,index(Math.max(x,x+dx)+pad))
     const z0=Math.max(0,index(Math.min(z,z+dz)-pad)),z1=Math.min(20,index(Math.max(z,z+dz)+pad))
@@ -56,7 +63,8 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
         if(brick&&!(blocks[row][col]&(1<<q)))continue
         const X=cell(col)+(brick?(q%2?2.25:-2.25):0)
         const Z=cell(row)+(brick?(q<2?-2.25:2.25):0)
-        const t=hit(x-X,z-Z,dx,dz,half,half)
+        const top=brick?(wallHeights[(row*21+col)*4+q]||4.9):k==='H'?5.95:4.93
+        const t=hit(x-X,z-Z,dx,dz,half,half,y,dy,0,top)
         if(t<first){
           first=t
           obstacle={t,row,col,q,kind:brick?'brick':k==='H'?'base':'steel'}
@@ -90,12 +98,13 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
     t.speed=0
     if(speed&&fits(t,x,z,t.yaw)) {t.x=x;t.z=z;t.speed=speed}
   }
-  function fire(t) {
+  function fire(t,origin=t) {
     const own=t===player
     t.reload=t.reloadTime
     t.recoil=1
-    shells.push({id:++serial,x:t.x,z:t.z,yaw:t.aim,player:own,power:own&&player.rank>=2?2:1})
-    event('shot',{x:t.x,z:t.z,yaw:t.aim,id:t.id,player:own})
+    const shot={x:origin.x,y:own?EYE_HEIGHT:2.08,z:origin.z,yaw:t.aim,pitch:own?t.pitch:0,player:own}
+    shells.push({id:++serial,...shot,power:own&&player.rank>=2?2:1})
+    event('shot',{...shot,id:t.id})
   }
   function dropSupply(t,kind){
     const p={id:++serial,x:t.x,z:t.z,yaw:t.yaw,kind}
@@ -117,7 +126,7 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
     enemies.splice(enemies.indexOf(t),1)
     s.kills++
     event('kill',{x:t.x,z:t.z,id:t.id})
-    event('impact',{kind:'explosion',x:t.x,z:t.z,player:true})
+    event('impact',{kind:'explosion',x:t.x,y:0,z:t.z,pitch:0,player:true})
     if(s.kills%2===1&&s.kills<s.total) {
       const kind=['upgrade','shield','repair'][((s.kills-1)/2)%3]
       dropSupply(t,kind)
@@ -125,27 +134,42 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
   }
   function trace(b,d) {
     const dx=Math.sin(b.yaw)*d,dz=-Math.cos(b.yaw)*d
-    const wall=terrain(b.x,b.z,dx,dz)
+    const y=b.y??2.08,dy=b.player?Math.tan(b.pitch??0)*d:0
+    let wall=terrain(b.x,b.z,dx,dz,0,false,y,dy)
     let first=wall?.t??Infinity,target
+    if(dy<0&&y+dy<=0&&-y/dy<first){
+      first=-y/dy
+      wall=null
+    }
     const check=t=>{
-      const x=b.x-t.x,z=b.z-t.z,c=Math.cos(t.yaw),a=Math.sin(t.yaw)
-      const time=hit(x*c+z*a,z*c-x*a,dx*c+dz*a,dz*c-dx*a,1.89,3.57)
+      const x=b.x-t.x,z=b.z-t.z
+      function box(yaw,w,h,bottom,top){
+        const c=Math.cos(yaw),a=Math.sin(yaw)
+        return hit(x*c+z*a,z*c-x*a,dx*c+dz*a,dz*c-dx*a,w,h,y,dy,bottom,top)
+      }
+      // The turret rotates independently. Incoming fire keeps its planar hull test.
+      const time=b.player?Math.min(box(t.yaw,1.89,3.57,0,1.56),
+        box(t.aim,1.55,1.78,1.56,t.type==='t14'?2.75:2.52)):box(t.yaw,1.89,3.57,0,Infinity)
       if(time<first){first=time;target=t}
     }
     if(b.player) enemies.forEach(check)
     else check(player)
-    return {dx,dz,first,wall,target}
+    return {dx,dy,dz,first,wall,target}
   }
-  function target(){
-    const {target:t}=trace({x:player.x,z:player.z,yaw:player.aim,player:true},Math.SQRT2*21*9)
-    return t?{type:t.type,distance:dist(player,t),hp:t.hp,maxHp:t.maxHp}:null
+  function target(yaw=player.aim,pitch=player.pitch,x=player.x,z=player.z){
+    const {target:t}=trace({x,y:EYE_HEIGHT,z,yaw,pitch,player:true},Math.SQRT2*21*9)
+    return t?{type:t.type,distance:dist({x,z},t),hp:t.hp,maxHp:t.maxHp}:null
   }
   function flight(b,dt) {
-    const {dx,dz,first,wall,target}=trace(b,dt*(b.player?135:78))
-    b.x+=dx*Math.min(1,first); b.z+=dz*Math.min(1,first)
-    if(first===Infinity&&Math.max(Math.abs(b.x),Math.abs(b.z))<94.5)return false
+    const {dx,dy,dz,first,wall,target}=trace(b,dt*(b.player?135:78))
+    const fraction=Math.min(1,first)
+    b.x+=dx*fraction; b.z+=dz*fraction; b.y=(b.y??2.08)+dy*fraction
+    if(first===Infinity){
+      if(Math.max(Math.abs(b.x),Math.abs(b.z))<94.5)return false
+      if(b.player)return true
+    }
     const kind=target?'tank':wall?.kind??'ground'
-    event('impact',{kind,x:b.x,z:b.z,player:b.player})
+    event('impact',{kind,x:b.x,y:b.y,z:b.z,pitch:b.pitch??0,player:b.player})
     if(kind==='brick') {
       const {row,col,q}=wall
       blocks[row][col]&=~(1<<q)
@@ -282,7 +306,7 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
     }
   }
 
-  function step(dt,{move=0,turn=0,aim=player.aim,fire:trigger=false}={}){
+  function step(dt,{move=0,turn=0,aim=player.aim,pitch=player.pitch,fire:trigger=false,shotOrigin}={}){
     if(s.status!=='playing')return
     s.time+=dt
     s.threat=0
@@ -294,10 +318,11 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
     }
     player.shield=Math.max(0,player.shield-dt)
     player.aim=aim
+    player.pitch=pitch
     const desired=move*(move<0?8:types.m1[1])
     drive(player,turn*dt*1.67,player.speed+clamp(desired-player.speed,dt*(move?15:25)),dt)
     collect()
-    if(trigger&&player.reload===0)fire(player)
+    if(trigger&&player.reload===0)fire(player,shotOrigin)
     for(const t of enemies)ai(t,dt)
     for(let i=shells.length-1;i>=0;i--){
       if(flight(shells[i],dt))shells.splice(i,1)

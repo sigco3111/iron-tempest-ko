@@ -1,3 +1,4 @@
+import {REST_PITCH,MOUSE_GAIN,clampPitch,zoomScale,touchGain} from './aim.js'
 import {createUI} from './ui.js'
 import {createView} from './render.js'
 import {createAudio} from './audio.js'
@@ -28,25 +29,43 @@ function save(){
   try{localStorage.setItem(storage,JSON.stringify({cleared,options,selected}))}catch{}
 }
 let state='menu',sim,view,audio,previewAudio,previewTimers=[],graphicsLost=false
-let aim=0,zoom=false,thermal=false,trigger=false,tap=false,activeInput=false,locked=false
-let lastClientX=null,photo,drag,quality,photoDirty
-let edgeTurn=0,edgeStart=0
+let aim=0,pitch=REST_PITCH,zoom=false,thermal=false,trigger=false,tap=false,activeInput=false,locked=false
+let cursor=null,photo,drag,quality,photoDirty
+let aiming=false
 let last=0,elapsed=0,escapeAt=-Infinity
 let previousX,previousZ,followYaw=0
+const shotOrigin={x:0,z:0}
 const keys=new Set(),held=code=>keys.has(code)
 let throttle=0,steering=0,mapOpen=false,loadId=0,previewId=0
 const toggleScreen=mobile?mobileFullscreen(()=>ui.fullscreenHelp()):null
 const clearPhoto=mobile?photoGestures(canvas,()=>state==='photo',orbit):null
+function moveSight(dx,dy,gain){
+  if(!dx&&!dy)return
+  activeInput=true
+  aim+=dx*gain*options.sensitivity
+  pitch=clampPitch(pitch-dy*gain*options.sensitivity)
+}
+const headingAt=t=>aim-followYaw*(1-t)
+function takeAim(){
+  // Start from the last displayed bearing, discarding any unshown hull rotation.
+  if(followYaw){
+    aim=headingAt(elapsed/tick)
+    followYaw=0
+  }
+}
 const touch={
   drive(move,turn){
     if(state!=='playing'||mapOpen)return
     throttle=move;steering=turn
     if(move||turn)activeInput=true
   },
-  aim(dx){
-    if(state!=='playing'||mapOpen||!dx)return
-    activeInput=true
-    aim+=dx*options.sensitivity*(zoom?.0019:.006)
+  aimHeld(down){
+    if(down)takeAim()
+    aiming=down
+  },
+  aim(dx,dy){
+    if(state!=='playing'||mapOpen)return
+    moveSight(dx,dy,touchGain(canvas.clientHeight,view.fov))
   },
   fire(down){
     if(state!=='playing'||mapOpen)return
@@ -55,12 +74,14 @@ const touch={
   },
   zoom(){
     if(state!=='playing'||mapOpen)return
+    takeAim()
     activeInput=true
     zoom=!zoom
     if(!zoom)thermal=false
   },
   thermal(){
     if(state!=='playing'||mapOpen)return
+    takeAim()
     activeInput=zoom=true
     thermal=!thermal
   },
@@ -68,6 +89,8 @@ const touch={
     if(state!=='playing'||mapOpen)return
     activeInput=true
     aim=sim.player.yaw
+    pitch=REST_PITCH
+    followYaw=0
   },
   map(){
     if(state!=='playing')return
@@ -154,8 +177,7 @@ function release(){
   }
   if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id)
   drag=null
-  lastClientX=null
-  edgeTurn=0
+  cursor=null
   activeInput=zoom=trigger=tap=false
   locked=false
   if(document.pointerLockElement===canvas)document.exitPointerLock()
@@ -253,6 +275,7 @@ async function start(i,retry=false){
     }
     sim=createSim(i,handleEvent)
     aim=sim.player.aim
+    pitch=sim.player.pitch
     followYaw=0
     audio=createAudio()
     audio.setOptions(options)
@@ -317,8 +340,6 @@ function enterPhoto(){
   state='photo'
   release()
   audio.pause(true)
-  aim=sim.player.aim
-  followYaw=0
   photo={yaw:sim.player.yaw+.68,pitch:.29,distance:11,focus:0,aperture:(mobile?quality!=='ultra':quality==='low')?0:.42}
   ui.photo(photo,quality,sim.time)
   drawPhoto()
@@ -394,8 +415,7 @@ function handleEvent(e){
 }
 
 document.addEventListener('pointerlockchange',()=>{
-  lastClientX=null
-  edgeTurn=0
+  cursor=null
   const wasLocked=locked
   locked=document.pointerLockElement===canvas
   if(locked&&state!=='playing'&&state!=='loading')release()
@@ -411,7 +431,7 @@ function suspend(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
 window.addEventListener('blur',suspend)
 function resize(){
-  edgeTurn=0
+  cursor=null
   if(graphicsLost)return
   if(!mobile){view?.resize();photoDirty=true;return}
   if(!view||!sim||!view.resize())return
@@ -430,7 +450,7 @@ window.addEventListener('pagehide',e=>{
   audio?.destroy()
   view?.destroy()
 })
-const controls=['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyT','Space','Tab','ArrowLeft','ArrowRight']
+const controls=['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyT','Space','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight']
 window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){
     if(e.repeat)return
@@ -461,8 +481,7 @@ window.addEventListener('keydown',e=>{
   e.preventDefault()
   if(e.repeat&&!held(e.code))return
   activeInput=true
-  if(e.code==='Tab'||e.code==='KeyQ')edgeTurn=0
-  if(e.code==='KeyQ')aim=sim.player.yaw
+  if(e.code==='KeyQ')touch.center()
   if(e.code==='KeyT'&&!e.repeat){
     thermal=!thermal
     if(!zoom)ui.event({type:'optic',label:thermal?'热成像已就绪 · 按住右键开镜':'已切换光学镜'})
@@ -492,7 +511,7 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false})
 canvas.addEventListener('mousedown',e=>{
   if(state!=='playing')return
-  if(!locked)lastClientX=e.clientX
+  if(!locked)cursor={x:e.clientX,y:e.clientY}
   activeInput=true
   if(e.button===0)trigger=tap=true
   if(e.button===2)zoom=true
@@ -502,45 +521,44 @@ window.addEventListener('mouseup',e=>{
   if(e.button===0)trigger=false
   if(e.button===2)zoom=false
 })
-canvas.addEventListener('mouseleave',()=>{lastClientX=null;edgeTurn=0})
+canvas.addEventListener('mouseleave',()=>{cursor=null})
 window.addEventListener('mousemove',e=>{
   if(state!=='playing'||(!locked&&e.target!==canvas))return
-  const dx=locked?e.movementX:lastClientX===null?0:e.clientX-lastClientX
+  let dx=e.movementX,dy=e.movementY
   if(!locked){
-    lastClientX=e.clientX
-    // Arm only on deliberate outward movement, never on menu or canvas entry.
-    const x=e.clientX/canvas.clientWidth
-    const side=x<.03?-1:x>.97?1:0
-    if(!side||x<0||x>=1||e.clientY<0||e.clientY>=canvas.clientHeight||held('Tab')||held('KeyQ'))edgeTurn=0
-    else if(dx*side>0||edgeTurn*side>0){
-      if(edgeTurn*side<=0)edgeStart=performance.now()
-      const depth=1-Math.min(x,1-x)/.03
-      edgeTurn=side*(.38+1.26*depth*depth)
-    }
+    const previous=cursor
+    cursor={x:e.clientX,y:e.clientY}
+    if(!previous||held('ShiftLeft')||held('ShiftRight'))return
+    dx=cursor.x-previous.x
+    dy=cursor.y-previous.y
   }
-  if(!dx)return
-  activeInput=true
-  aim+=dx*.0027*options.sensitivity*(zoom?.37:1)
+  moveSight(dx,dy,MOUSE_GAIN*zoomScale(view.fov))
 })
 }
 const turn=()=>mobile?steering:Number(held('KeyD'))-Number(held('KeyA'))
 function resetClock(){
+  followYaw=0
   elapsed=0
   last=performance.now()
   previousX=previousZ=null
 }
 function render(dt){
   const p=sim.player
-  audio.update({time:sim.time,x:p.x,z:p.z,yaw:p.aim,speed:Math.abs(p.speed)/13,turn:turn(),
+  audio.update({time:sim.time,x:p.x,z:p.z,yaw:aim,speed:Math.abs(p.speed)/13,turn:turn(),
     threat:sim.threat,baseDanger:sim.baseDanger,occlusion:sim.occlusion,enemies:sim.enemies,shells:sim.shells})
   // Only interpolate completed movement. Mobile hull steering already
   // advances the next aim after step(), so direct turret input stays immediate.
   const t=previousX===null||sim.status!=='playing'?1:elapsed/tick
   const x=t===1?p.x:previousX+(p.x-previousX)*t
   const z=t===1?p.z:previousZ+(p.z-previousZ)*t
-  const heading=p.aim+followYaw*t
-  view.frame(sim,dt,{x,z,aim:heading,zoom,thermal:zoom&&thermal,shake:options.shake,activeInput})
-  ui.hud(sim,{zoom,fov:mobile?view.fov:undefined,thermal:zoom&&thermal,target:zoom?sim.target():null,map:mobile?mapOpen:held('Tab'),aim:heading})
+  // A high-refresh display may draw again before the tap reaches a physics step.
+  if(!tap){
+    shotOrigin.x=x
+    shotOrigin.z=z
+  }
+  const heading=headingAt(t)
+  view.frame(sim,dt,{x,z,aim:heading,pitch,zoom,thermal:zoom&&thermal,shake:options.shake,activeInput})
+  ui.hud(sim,{zoom,fov:view.fov,thermal:zoom&&thermal,target:sim.target(heading,pitch,x,z),map:mobile?mapOpen:held('Tab'),aim:heading})
 }
 const tick=1/60
 function frame(now){
@@ -556,16 +574,16 @@ function frame(now){
       if(photoDirty)drawPhoto()
       return
     }
+    moveSight(held('ArrowRight')-held('ArrowLeft'),held('ArrowDown')-held('ArrowUp'),dt*zoomScale(view.fov))
     elapsed+=dt
     while(elapsed>=tick&&sim.status==='playing'){
-      if(edgeTurn&&now-edgeStart>=180)aim+=edgeTurn*tick*(zoom?.37:1)
-      aim+=(held('ArrowRight')-held('ArrowLeft'))*tick*(zoom?.55:1.73)
       previousX=sim.player.x
       previousZ=sim.player.z
       const yaw=sim.player.yaw
-      sim.step(tick,{move:mobile?throttle:held('KeyW')-held('KeyS'),turn:turn(),aim,fire:tap||trigger||held('Space')})
+      sim.step(tick,{move:mobile?throttle:held('KeyW')-held('KeyS'),turn:turn(),aim,pitch,
+        fire:tap||trigger||held('Space'),shotOrigin:tap?shotOrigin:undefined})
       followYaw=0
-      if(mobile&&steering&&!zoom){
+      if(mobile&&steering&&!zoom&&!aiming){
         const delta=sim.player.yaw-yaw
         followYaw=Math.atan2(Math.sin(delta),Math.cos(delta))
         aim+=followYaw

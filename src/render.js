@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {EYE_HEIGHT,REST_PITCH} from './aim.js'
 import {makeWorld} from './world.js'
 import {makeTank,makeCockpit,setArmorClimate,armorReady,releaseArmorGPU} from './armor.js'
 import {stageOf} from './conditions.js'
@@ -221,11 +222,11 @@ export function createView(canvas){
     const pipeline=makeOptics(renderer,s.level.theme)
     if(mobile?ultra:high)optics=pipeline
     else pipeline?.dispose()
-    world=makeWorld({scene,renderer,onProgress,halfFloat:!!pipeline,theme:s.level.theme,grid:s.grid,cell:9,base:s.base,seed:s.level.seed,quality})
+    world=makeWorld({scene,renderer,onProgress,halfFloat:!!pipeline,theme:s.level.theme,grid:s.level.grid,wallHeights:s.wallHeights,cell:9,base:s.base,seed:s.level.seed,quality})
     scene.traverse(obj=>{
       if(obj.isHemisphereLight)skyFill=obj
     })
-    for(let r=0;r<s.grid.length;r++)for(let c=0;c<s.grid[r].length;c++)if(s.grid[r][c]==='B'){
+    for(let r=0;r<s.grid.length;r++)for(let c=0;c<s.grid[r].length;c++)if(s.level.grid[r][c]==='B'){
       for(let q=0;q<4;q++)if(!(s.blocks[r][c]&(1<<q)))world.removeBlock(r,c,q)
     }
     fx=makeFX(scene,high,s.level.theme,s.grid,mobile?world.manager:undefined)
@@ -255,7 +256,7 @@ export function createView(canvas){
     scene.remove(own.root);camera.remove(cockpit.root)
     own=makeTank('m1');cockpit=makeCockpit()
     camera.add(cockpit.root)
-    world.restart(s.grid);fx.restart(s.grid);optics?.restart()
+    world.restart(s.grid,s.wallHeights);fx.restart(s.grid);optics?.restart()
     resize()
     reset(s)
   }
@@ -263,7 +264,7 @@ export function createView(canvas){
     model.root.position.set(t.x,0,t.z)
     model.root.rotation.y=-t.yaw
     model.turret.rotation.y=t.yaw-t.aim
-    model.update(dt,t.speed,t.recoil,1-t.hp/t.maxHp)
+    model.update(dt,t.speed,t.recoil,1-t.hp/t.maxHp,t.pitch)
   }
   function vehicles(s,dt){
     for(const t of s.enemies){
@@ -329,7 +330,11 @@ export function createView(canvas){
       }
       const tank=tanks.get(e.id)
       if(tank)tank.muzzle.getWorldPosition(muzzle)
-      else muzzle.set(e.x+Math.sin(e.yaw)*5.65,1.97,e.z-Math.cos(e.yaw)*5.65)
+      else if(e.player){
+        const pitch=e.pitch??REST_PITCH
+        muzzle.set(0,-.888,-5.65).applyEuler(new T.Euler(pitch,-e.yaw,0,'YXZ'))
+        muzzle.x+=e.x;muzzle.y+=e.y??EYE_HEIGHT;muzzle.z+=e.z
+      }else muzzle.set(e.x+Math.sin(e.yaw)*5.65,1.97,e.z-Math.cos(e.yaw)*5.65)
       fx.shot(e,muzzle)
     }
     if(e.type==='impact'){
@@ -392,12 +397,12 @@ export function createView(canvas){
     optics?.finish(orbit,world,wetTime,false,1,elapsed,0,
       photo.focus||orbit.position.distanceTo(centre),photo.aperture)
   }
-  function frame(s,dt,{x=s.player.x,z=s.player.z,aim=s.player.aim,zoom=false,thermal=false,shake=true,activeInput=false,photo=null}={}){
+  function frame(s,dt,{x=s.player.x,z=s.player.z,aim=s.player.aim,pitch=s.player.pitch??REST_PITCH,zoom=false,thermal=false,shake=true,activeInput=false,photo=null}={}){
     if(!scene)return
     if(photo){photograph(s,photo);return}
     elapsed+=dt
     const p=s.player
-    if(activeInput||zoom||p.speed||p.recoil||s.time>=1.84||Math.abs(aim)>.001)intro=false
+    if(activeInput||zoom||p.speed||p.recoil||s.time>=1.84||Math.abs(aim)>.001||Math.abs(pitch-REST_PITCH)>.001)intro=false
     zoomTime=clamp(zoomTime+dt*(zoom?7.6:-9),0,1)
     const lens=zoomTime*zoomTime*(3-2*zoomTime)
     const fov=62-39*lens+portrait*(intro?22:12-9*lens)
@@ -425,15 +430,17 @@ export function createView(canvas){
       camera.position.set(p.x-(5.3-2*portrait)*a,3.5+1.85*a,p.z+4.25+(5.75+1.4*portrait)*a)
       camera.lookAt(p.x,1.85,p.z-2.35-u*3.5+portrait*2.35*a)
     }else{
-      const vibration=Math.sin(elapsed*53)*shock
-      camera.position.set(x,2.75-.63*lens+sway*(.058*vibration-.056*recoil),z)
-      camera.rotation.set(-.022+.018*lens+sway*(.017*kick+.012*recoil+.015*vibration),
-        -aim+sway*.009*shock*Math.cos(elapsed*41),sway*.024*shock*roll,'YXZ')
+      // Roll about the optical axis keeps the reticle on the simulated ray.
+      camera.position.set(x,EYE_HEIGHT,z)
+      camera.rotation.set(pitch,-aim,sway*.024*shock*roll,'YXZ')
     }
     camera.updateMatrixWorld()
     cockpit.update(dt,p.speed,p.recoil+sway*.34*recoil)
-    cockpit.root.rotation.x=-sway*recoil*.019
-    flash.position.set(x+Math.sin(aim)*4.65,2.63,z-Math.cos(aim)*4.65)
+    const vibration=Math.sin(elapsed*53)*shock
+    cockpit.root.position.y+=sway*(.058*vibration-.056*recoil)
+    cockpit.root.rotation.set(sway*(.017*kick-.007*recoil+.015*vibration),
+      sway*.009*shock*Math.cos(elapsed*41),0,'YXZ')
+    flash.position.set(0,-.12,-4.65).applyMatrix4(camera.matrixWorld)
     vehicles(s,dt);world.update(dt,s.time,camera)
     fx.update(dt,camera,s.shells,cockpitVisible?cockpit.muzzle.getWorldPosition(muzzle):null,p,s.enemies)
     wetTime+=dt*(1+Math.abs(p.speed)*.043)
@@ -528,5 +535,5 @@ export function createView(canvas){
     for(const resource of [crate,beacon,metal,char,...Object.values(luminous)])resource.dispose()
     renderer.dispose()
   }
-  return {load,compile,warmup,warmSensor,restart,frame,event,resize,releaseGPU,clear,destroy,get fov(){return camera.fov}}
+  return {load,compile,warmup,warmSensor,restart,frame,event,resize,releaseGPU,clear,destroy,get fov(){return intro?62+12*portrait:camera.fov}}
 }

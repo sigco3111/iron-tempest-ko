@@ -215,11 +215,12 @@ export function makeFX(scene,high,theme,grid,manager){
     }
   }
   function shot(e,muzzle){
-    const {x,y,z}=muzzle,dx=Math.sin(e.yaw),dz=-Math.cos(e.yaw)
+    const {x,y,z}=muzzle,pitch=e.pitch??0,h=Math.cos(pitch)
+    const dx=Math.sin(e.yaw)*h,dy=Math.sin(pitch),dz=-Math.cos(e.yaw)*h
     const origin=e.player?muzzle.clone():null
     flash(x,y,z,365)
-    const first=emit(blast,x,y,z,dx*.8,0,dz*.8,3.1,.11,0xffffff,.91)
-    emit(shower,x,y,z,dx*2,.3,dz*2,3.8,.16,0xffcf8a,.46)
+    const first=emit(blast,x,y,z,dx*.8,dy*.8,dz*.8,3.1,.11,0xffffff,.91)
+    emit(shower,x,y,z,dx*2,.3+dy*2,dz*2,3.8,.16,0xffcf8a,.46)
     if(e.player){
       particles.at(-1).own=true;particles.at(-2).own=true
     }
@@ -227,7 +228,7 @@ export function makeFX(scene,high,theme,grid,manager){
     // Stretch each lobe along its projected velocity, including in side views.
     for(let j=0;j<5;j++){
       const travel=.31+j*.72
-      const jet=emit(blast,x+dx*travel,y,z+dz*travel,dx*23,rand()*.84,dz*23,
+      const jet=emit(blast,x+dx*travel,y+dy*travel,z+dz*travel,dx*23,dy*23+rand()*.84,dz*23,
         1.12-j*.104,.068+j*.012,0xffefd7,1.13-j*.16)
       jet.jet=true
       if(origin)jet.core=j+1
@@ -237,29 +238,29 @@ export function makeFX(scene,high,theme,grid,manager){
         const side=sign*(.18+rand()*.53),forward=.24+rand()*.87
         const u=x+dx*forward-dz*side,v=z+dz*forward+dx*side
         const speed=sign*(11+rand()*14)
-        const jet=emit(blast,u,y+rand()*.25-.125,v,dx*6-dz*speed,rand()*4-1.8,dz*6+dx*speed,
+        const jet=emit(blast,u,y+dy*forward+rand()*.25-.125,v,dx*6-dz*speed,dy*6+rand()*4-1.8,dz*6+dx*speed,
           .87+rand()*.81,.072+.094*rand(),j%2?0xff9742:0xffce87,.37)
         jet.jet=true
         if(origin)jet.side=true
-        emit(fog,u,y+rand()*.38-.18,v,dx*3-dz*speed*.61,rand()*1.87,dz*3+dx*speed*.61,
+        emit(fog,u,y+dy*forward+rand()*.38-.18,v,dx*3-dz*speed*.61,dy*3+rand()*1.87,dz*3+dx*speed*.61,
           1.32+rand(),.47+rand()*.52,wet?0xd2dad9:0xc5b7a0,.26)
       }
     }
     burst(11,(u,v)=>{
       const r=4+rand()*10
-      emit(fog,x,y,z,dx*3+u*4,rand()*1.15,dz*3+v*4,1+rand(),.46+rand()*.75,0xc7c3b9,e.player?.17:.34)
-      emit(sparks,x,y,z,dx*15+u*r,v*6,dz*15+v*r,.022,.19+rand()*.31,gold,1,14)
-      emit(fog,x+u,.18,z+v,u*9,rand()*1.6,v*9,1.5,.63+rand()*.35,terrainTint,.31)
+      emit(fog,x,y,z,dx*3+u*4,dy*3+rand()*1.15,dz*3+v*4,1+rand(),.46+rand()*.75,0xc7c3b9,e.player?.17:.34)
+      emit(sparks,x,y,z,dx*15+u*r,dy*15+v*6,dz*15+v*r,.022,.19+rand()*.31,gold,1,14)
+      emit(fog,x+u,.18,z+v,u*9,rand()*1.6,v*9,1.5,.63+rand()*.35,terrainTint,.31).groundDust=true
     })
     if(origin)for(let i=particles.length-1;i>=0;i--){
       const p=particles[i]
-      if(p.y>1)p.origin=origin
+      if(!p.groundDust)p.origin=origin
       if(p===first)break
     }
   }
   function impact(e){
     const {x,z,kind}=e,boom=kind==='explosion',wall=kind==='brick',water=kind==='water'
-    const y=water||kind==='ground'?.14:boom?1.2:2
+    const y=water||kind==='ground'?.14:boom?1.2:e.y??2
     if(!water)flash(x,y,z,boom?816:195)
     if(boom){
       sources.push({x,z,age:0,next:0,drift:1.1+rand()*.9})
@@ -388,7 +389,7 @@ export function makeFX(scene,high,theme,grid,manager){
   }
   function update(dt,camera,shells,anchor,player,enemies,frozen=false){
     if(frozen){
-      axis.set(Math.sin(player.aim),0,-Math.cos(player.aim))
+      axis.set(Math.sin(player.aim),Math.tan(player.pitch??0),-Math.cos(player.aim)).normalize()
       normal.subVectors(camera.position,anchor)
       cross.crossVectors(normal,axis)
       if(cross.lengthSq()<.0001)cross.copy(up)
@@ -555,19 +556,27 @@ export function makeFX(scene,high,theme,grid,manager){
       }
     }
     for(const shell of shells){
-      const dx=Math.sin(shell.yaw),dz=-Math.cos(shell.yaw)
-      // Physics starts a shell at the hull centre. Hide the segment of
-      // tracer that has not yet emerged from the external gun.
-      let length=2.4
-      if(frozen&&shell.player){
-        length=Math.min(length,(shell.x-anchor.x)*dx+(shell.z-anchor.z)*dz)
-        if(length<=.12)continue
+      const pitch=shell.pitch??0,h=Math.cos(pitch)
+      dir.set(Math.sin(shell.yaw)*h,Math.sin(pitch),-Math.cos(shell.yaw)*h)
+      dummy.position.set(shell.x,shell.y??2.08,shell.z)
+      let length=2.4,size=.75
+      if(shell.player){
+        if(frozen){
+          length=Math.min(length,normal.subVectors(dummy.position,anchor).dot(dir))
+          if(length<=.12)continue
+          size=.49
+        }else{
+          // Keep the entire tracer clear of the eye and cap its on-screen size in the scope.
+          const depth=-normal.copy(dummy.position).applyMatrix4(camera.matrixWorldInverse).z
+          if(depth<6+length)continue
+          size=Math.min(.49,.012*depth*Math.tan(camera.fov*Math.PI/360))
+        }
       }
-      dummy.position.set(shell.x,2.08,shell.z)
-      dummy.quaternion.copy(camera.quaternion);dummy.scale.setScalar(shell.player?.49:.75)
+      dummy.quaternion.copy(camera.quaternion);dummy.scale.setScalar(size)
       stamp(fire,shell.player?gold:0xff733d,.97)
-      dummy.position.x-=dx*length*.5;dummy.position.z-=dz*length*.5
-      dummy.rotation.set(0,-shell.yaw,0);dummy.scale.set(.069,.069,length)
+      dummy.position.addScaledVector(dir,-length*.5)
+      const width=Math.min(.069,size*.3)
+      dummy.rotation.set(pitch,-shell.yaw,0,'YXZ');dummy.scale.set(width,width,length)
       stamp(sparks,shell.player?gold:0xff7437)
     }
     for(const mesh of batches){

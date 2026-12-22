@@ -455,7 +455,10 @@ function mount(root,near,paint,x,y,z) {
   muzzle.position.z=-3.85
   tube.add(muzzle)
   root.add(tube)
-  return {muzzle,kick(value){ tube.position.z=z+value*.37 }}
+  return {muzzle,kick(value,pitch=0){
+    tube.rotation.x=pitch
+    tube.position.set(x,y-Math.sin(pitch)*value*.37,z+Math.cos(pitch)*value*.37)
+  }}
 }
 
 export function makeCockpit() {
@@ -1263,10 +1266,10 @@ export function makeTank(type='m1') {
   root.add(shoes)
   const lamps=[]
   root.traverse(o=>{if(o.material===materials()[2]) lamps.push(o)})
-  return {root,turret,muzzle:gun.muzzle,update(dt,speed,recoil,damage) {
+  return {root,turret,muzzle:gun.muzzle,update(dt,speed,recoil,damage,pitch) {
     shoes.position.z=(shoes.position.z+speed*dt)%.18
     for(const axle of axles)axle.rotation.x-=speed*dt/radius
-    gun.kick(recoil)
+    gun.kick(recoil,pitch)
     for(const lamp of lamps) lamp.visible=damage<1
   }}
 }

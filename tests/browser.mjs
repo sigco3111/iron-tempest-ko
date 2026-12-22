@@ -1,3 +1,4 @@
+import {MOUSE_GAIN} from '../src/aim.js'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {chromium,webkit} from 'playwright-core'
@@ -174,9 +175,22 @@ try{
   await page.mouse.down({button:'right'})
   await checkOptics('光学')
   await shot('scope')
+  for(const y of [170,670]){
+    await page.mouse.move(835,y)
+    await ranging.waitFor({state:'hidden'})
+    await key('q')
+    await checkOptics('光学')
+  }
   await key('t')
   await checkOptics('白热')
   await shot('thermal')
+  for(const arrow of ['ArrowUp','ArrowDown']){
+    await page.keyboard.down(arrow)
+    await ranging.waitFor({state:'hidden'})
+    await page.keyboard.up(arrow)
+    await key('q')
+    await checkOptics('白热')
+  }
   await page.mouse.up({button:'right'})
   await optics.locator('.it-channel strong').waitFor({state:'hidden'})
   await page.mouse.down({button:'right'})
@@ -222,18 +236,20 @@ try{
     await page.mouse.move(width*.94,height/2)
     await key('q')
     await page.mouse.move(width-3,height/2)
-    await page.waitForTimeout(1000)
+    await page.locator('.it-speed small').filter({hasText:/车体 左/}).waitFor()
     const turned=await angle()
-    assert.match(turned,/^车体 左\d+°$/)
-    assert.ok(Number(turned.match(/\d+/)[0])>30,'Stationary edge cursor did not keep turning')
+    await page.waitForTimeout(700)
+    assert.equal(await angle(),turned,'Stationary cursor continued turning')
+    await page.keyboard.down('Shift')
     await page.mouse.move(width/2,height/2)
+    await page.keyboard.up('Shift')
     await page.waitForTimeout(180)
-    const centred=await angle()
-    await page.waitForTimeout(370)
-    assert.equal(await angle(),centred,'Edge turn continued after leaving the edge')
+    assert.equal(await angle(),turned,'Repositioning changed aim')
+    await page.mouse.move(width/2+100,height/2)
+    await page.waitForFunction(old=>document.querySelector('.it-speed small').textContent!==old,turned)
     await key('q')
     await page.locator('.it-speed small').filter({hasText:'车体 0°'}).waitFor()
-    console.log('Unlocked edge turn and stop',turned,centred)
+    console.log('Unlocked edge stop and Shift reposition',turned)
   }
   await key('p')
   await screen('pause')
@@ -299,7 +315,17 @@ try{
         const left=angle<0?viewport.width-margin:margin
         await page.mouse.move(left,420)
         await key('q')
-        await page.mouse.move(left+Math.round(angle/.0027),420)
+        let pixels=Math.round(Math.abs(angle)/MOUSE_GAIN)
+        const sweep=viewport.width-2*margin
+        while(pixels>0){
+          await page.mouse.move(left+Math.sign(angle)*Math.min(sweep,pixels),420)
+          pixels-=sweep
+          if(pixels>0){
+            await page.keyboard.down('Shift')
+            await page.mouse.move(left,420)
+            await page.keyboard.up('Shift')
+          }
+        }
         await key('Space')
       }
       await page.waitForTimeout(170)

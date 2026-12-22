@@ -41,7 +41,7 @@ async function multiTouch(page,tap){
     document.querySelector('[data-touch=center] small').textContent!=='正前'&&
     parseFloat(document.querySelector('.it-load b').textContent)>0)
   const moving=await page.evaluate(hud)
-  assert.match(moving.bearing,/^右3[01]°$/)
+  assert.equal(moving.bearing,'右16°')
   await send('touchCancel')
   // A stuck trigger fires again in the very simulation step that clears reload.
   await page.waitForFunction(ready)
@@ -52,6 +52,12 @@ async function multiTouch(page,tap){
   assert.equal(await page.locator('[data-touch].held').count(),0)
   console.log('two fingers and cancel',moving,stopped)
 
+  const aim=await center('#game',3)
+  await send('touchStart',stick,aim)
+  await send('touchMove',{...stick,x:stick.x+52},{...aim,x:aim.x+90,y:aim.y-40})
+  // With the right finger down the hull turns independently of the reticle.
+  await page.waitForFunction(()=>/^右([2-9]\d|1\d\d)°$/.test(document.querySelector('[data-touch=center] small').textContent),null,{timeout:3000})
+  await send('touchCancel')
   await tap('pause')
   await tap('enterPhoto')
   const read=()=>({distance:parseFloat(document.querySelector('.it-orbit').textContent),scale:visualViewport.scale})
@@ -131,6 +137,21 @@ try{
   const progress=await page.evaluate(()=>samples)
   assert(progress[0]===0&&progress.at(-1)===1&&progress.some(p=>p>0&&p<1))
   await page.waitForFunction(()=>document.querySelector('.it-wave')?.textContent.includes('剩 5 辆'))
+  if(!useWebKit){
+    const cdp=await page.context().newCDPSession(page)
+    const drag=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+    await touch('[data-touch=zoom]')
+    const range=page.locator('.it-ranging')
+    await range.waitFor()
+    await drag('touchStart',{x:195,y:422})
+    await drag('touchMove',{x:195,y:220})
+    await drag('touchEnd')
+    await range.waitFor({state:'hidden'})
+    await touch('[data-touch=center]')
+    await range.waitFor()
+    await touch('[data-touch=zoom]')
+    await cdp.detach()
+  }
   await touch('[data-touch=fire]')
   await page.waitForFunction(()=>document.querySelector('.it-wave')?.textContent.includes('剩 4 辆'))
   assert.equal(await page.evaluate(()=>document.readyState),'loading')

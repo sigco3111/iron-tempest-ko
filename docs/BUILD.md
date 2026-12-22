@@ -44,6 +44,10 @@ npx playwright-core install webkit
 node tools/mobile-check.mjs --webkit
 ```
 
+The desktop check covers two-axis aiming, recentering and, when the pointer is free, stopping at the screen edge and repositioning with Shift. The Chrome mobile check also tests aiming while steering.
+
+桌面检查覆盖双轴瞄准、回正，以及指针未锁定时的悬边静止和 Shift 复位，手机 Chrome 检查还会验证转向时独立拖动瞄准。
+
 When `WEBGL_lose_context` is available, `tools/mobile-check.mjs` interrupts WebGL, restores the context, resumes the battle and checks a white-hot frame by reading back pixels. It reports a skip if the extension is unavailable. When upgrading Three.js from r180, review the custom compilation readiness check (`currentProgram.isReady()`) and the mobile shader branches in `src/render.js`.
 
 浏览器提供 `WEBGL_lose_context` 时，`tools/mobile-check.mjs` 会中断并恢复 WebGL 上下文，继续战斗，再读回像素检查白热画面。缺少扩展时会明确报告跳过。升级 Three.js r180 时，需复核 `src/render.js` 中自定义的编译就绪检查（`currentProgram.isReady()`）和手机着色器分支。

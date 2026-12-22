@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LEVELS} from '../src/levels.js'
 import {createSim} from '../src/sim.js'
+import {EYE_HEIGHT,REST_PITCH} from '../src/aim.js'
 import {makeCockpit} from '../src/armor.js'
 import {Vector3} from 'three'
 
@@ -191,6 +192,90 @@ test('sight picks the nearest hull, respects cover and returns metres',()=>{
   s.step(tick,{fire:true})
   run(s,.24)
   assert.equal(s.target().hp,1)
+})
+
+test('sight and shell share pitch, and turning after firing cannot redirect a round',()=>{
+  const events=[],s=createSim(0,e=>events.push(e))
+  assert.equal(s.player.pitch,REST_PITCH)
+  assert.equal(s.target(0,.02),null)
+  assert.equal(s.target(0,-.08),null)
+  assert.equal(s.target(0,REST_PITCH,4,54),null)
+  const pitch=Math.atan((2-EYE_HEIGHT)/54)
+  s.step(tick,{pitch})
+  assert.equal(s.target().type,'t72')
+  s.step(tick,{fire:true})
+  assert.equal(events[0].y,EYE_HEIGHT)
+  assert.equal(events[0].pitch,pitch)
+  assert.equal(s.shells[0].pitch,pitch)
+  run(s,.45,()=>({aim:.2,pitch:.15}))
+  const hit=events.find(e=>e.kind==='tank')
+  assert.equal(hit.pitch,pitch)
+  assert.ok(Math.abs(hit.y-EYE_HEIGHT-(54-hit.z)*Math.tan(pitch))<1e-8)
+  assert.equal(s.kills,1)
+})
+
+test('a moving gunner can fire from the displayed sight without changing vehicle motion',()=>{
+  const aim=.027,pitch=-.017
+  for(const shotOrigin of [{x:0,z:54},undefined]){
+    const events=[],s=createSim(0,e=>events.push(e))
+    Object.assign(s.player,{x:13*tick,yaw:Math.PI/2,speed:13})
+    assert.equal(s.target(aim,pitch,0,54).type,'t72')
+    s.step(tick,{move:1,aim,pitch,fire:true,shotOrigin})
+    assert.equal(s.player.x,26*tick)
+    const shot=events.find(e=>e.type==='shot')
+    assert.equal(shot.x,shotOrigin?0:s.player.x)
+    assert.equal(shot.z,54)
+    run(s,.5)
+    assert.equal(s.kills,shotOrigin?1:0)
+  }
+})
+
+test('a descending shot can enter through the turret roof after crossing its front edge',()=>{
+  const events=[],s=createSim(0,e=>events.push(e)),enemy=s.enemies[0]
+  enemy.z=42
+  const pitch=Math.atan((2.52-EYE_HEIGHT)/12)
+  assert.equal(s.target(0,pitch).type,'t72')
+  s.step(tick,{pitch,fire:true})
+  run(s,.12)
+  const hit=events.find(e=>e.kind==='tank')
+  assert.ok(Math.abs(hit.y-2.52)<1e-8)
+  assert.ok(Math.abs(hit.z-42)<1e-8)
+})
+
+test('ground precedes cover and high shots leave the map without an impact',()=>{
+  for(const pitch of [-.18,.24]){
+    const events=[],s=createSim(0,e=>events.push(e))
+    s.grid[13][10]='B'
+    s.blocks[13][10]=15
+    assert.equal(s.target(0,pitch),null)
+    s.step(tick,{pitch,fire:true})
+    run(s,1.2)
+    const hits=events.filter(e=>e.type==='impact')
+    assert.equal(s.shells.length,0)
+    assert.equal(s.blocks[13][10],15)
+    assert.equal(s.kills,0)
+    if(pitch>0)assert.deepEqual(hits,[])
+    else {
+      assert.equal(hits[0].kind,'ground')
+      assert.ok(Math.abs(hits[0].y)<1e-8)
+      assert.ok(Math.abs(hits[0].z-54-EYE_HEIGHT/Math.tan(pitch))<1e-8)
+    }
+  }
+})
+
+test('each brick quadrant has its own height and destroyed cover stays open',()=>{
+  const events=[],s=createSim(0,e=>events.push(e))
+  s.player.x=-1
+  s.grid[13][10]='B'
+  s.blocks[13][10]=5
+  s.wallHeights[(13*21+10)*4]=9.8
+  s.step(tick,{pitch:.15,fire:true})
+  run(s,.3)
+  assert.equal(events.find(e=>e.type==='block').q,0)
+  assert.equal(s.blocks[13][10],4)
+  assert.equal(s.target(0,REST_PITCH),null)
+  s.blocks[13][10]=0
+  assert.equal(s.target(0,REST_PITCH).type,'t72')
 })
 
 test('drops share a clear landing spot with the map and remain reachable from the wreck',()=>{

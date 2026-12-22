@@ -138,7 +138,7 @@ function surface(kind,rand) {
   })
 }
 
-export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,quality,halfFloat=false}) {
+export function makeWorld({scene,renderer,onProgress,theme,grid,wallHeights,cell,base,seed,quality,halfFloat=false}) {
   const mobile=typeof __MOBILE__!=='undefined'&&__MOBILE__
   const ultra=quality==='ultra',high=ultra||quality==='high',snow=theme==='snow',dunes=theme==='dunes',forest=theme==='forest'
   const tunnel=theme==='tunnel',city=theme==='city',port=theme==='port',foundry=theme==='foundry'
@@ -918,6 +918,7 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
       const broken=city&&rise>1&&scatter()<.36
       const floors=rise>1&&(rand()<.21||broken)?rise-1:rise
       const top=height*floors
+      if(wallHeights)wallHeights[(r*grid.length+c)*4+q]=top
       const front=localFaces||city?2:rand()<.29?1:shell
       for(let level=0;level<floors;level++){
         const y=(level+.5)*height
@@ -1585,7 +1586,8 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
     }
     if(!Number.isFinite(best))return
     const reach=4.345
-    dummy.position.set(nx?X+nx*reach:e.x,2.09+scatter()*.24,nz?Z+nz*reach:e.z)
+    const defaultY=2.09+scatter()*.24
+    dummy.position.set(nx?X+nx*reach:e.x,e.y??defaultY,nz?Z+nz*reach:e.z)
     dummy.rotation.set(0,Math.atan2(nx,nz),scatter()*PI,'YXZ')
     dummy.scale.setScalar(.71+scatter()*.49);dummy.updateMatrix()
     scorch.setMatrixAt(cursor,dummy.matrix);changed(scorch.instanceMatrix,cursor)
@@ -1608,7 +1610,8 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
     dummy.updateMatrix();remains.setMatrixAt(piece.i,dummy.matrix)
   }
   const initialScatter=scatterSeed,damaged=[]
-  function restart(nextGrid){
+  function restart(nextGrid,nextHeights){
+    if(nextHeights)nextHeights.set(wallHeights)
     grid=nextGrid
     for(const {id,items,matrices} of damaged){
       parts.set(id,items)

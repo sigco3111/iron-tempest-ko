@@ -21,25 +21,28 @@ Blast a firing slit through a brick wall and you can catch a tank as it crosses 
   <a href="media/landscape.png"><img src="media/landscape.png" width="80%" alt="The first enemy tank goes up in flames in landscape view"></a>
 </p>
 
-Line up a clear shot through the gunner’s sight to identify a target, check its range and see how much armor it has left. White-hot thermal imaging makes tanks stand out against a dark background. Walls still block your view.
+The reticle stays in the center of the screen and turns red over an unobstructed enemy tank. Shells take time to travel, so aim ahead of a moving target. Zooming in keeps the same viewpoint and slows your aim for finer adjustments. The gunner’s sight shows the tank model, range and remaining armor. White-hot thermal imaging makes tanks stand out against a dark background. Walls still block your view.
 
 With stereo headphones on, choose **作战设置** (Settings) and **耳机** (Headphones). The sound preview plays a distant gun on your left, a closer one on your right, then your own cannon. HRTF spatial audio follows the turret as you turn. A shot rings out along the tunnel walls, while the echo off the valley comes back a beat later. Each sector opens on a different phrase of the original orchestral score. Extra percussion kicks in as the pressure mounts.
 
 ## At the controls
 
-On a phone, play in portrait or landscape. Retry the same mission from the pause or results screen at the same quality setting to jump straight back into battle. While the battlefield loads, drag the sight onto the red target and tap **试射** to practice. The mission starts automatically. On desktop, allow the browser to capture your mouse for continuous turret rotation.
+On a phone, play in portrait or landscape. Retry the same mission from the pause or results screen at the same quality setting to jump straight back into battle. While the battlefield loads, drag the sight onto the red target and tap **试射** to practice. The mission starts automatically. On desktop, allow the browser to capture your mouse for continuous turret rotation. If the pointer is free, hold Shift to move it back to the center of the screen, then release Shift to resume aiming.
 
 | Action | Mobile | Desktop |
 | --- | --- | --- |
 | Drive and steer | Move the left stick | W / S to drive, A / D to turn |
-| Aim and recenter | Swipe horizontally, tap 回正 to face forward | Mouse or ← / →, Q to recenter |
+| Aim | Swipe left or right to turn, up to raise the gun or down to lower it | Move the mouse or use all four arrow keys |
+| Face forward and restore the starting elevation | Tap 回正 | Q |
 | Fire | Tap 开火, hold to keep firing, drag to adjust aim | Left click or Space |
-| Gunner’s sight and thermal view | Tap 开镜 for the sight or 白热 for thermal | Hold right click to aim, T to switch modes |
+| Gunner’s sight and thermal view | Tap 开镜 for the sight or 白热 for thermal | Hold the right mouse button to zoom, T to switch modes |
 | Tactical map | Tap the minimap to expand or close it | Hold Tab |
 | Pause | Tap the pause button | Esc or P |
 | Photo mode | Pause and choose 战地摄影 | F to enter or leave |
 
-The view and gun barrel stay steady as you drive and turn, and you can disable camera shake from firing, hits and near misses under **镜头震动** in settings.
+On mobile, the turret follows the hull when you use the joystick alone. Keep a finger on the aiming area or fire button, or zoom in, to aim independently while turning.
+
+The center of the sight stays steady as you drive and turn. You can still feel the shake from firing, hits and near misses without it throwing off your aim. Turn off **镜头震动** in settings to disable the effect.
 
 Photo mode freezes the action. Drag to orbit the tank, pinch or use the mouse wheel to move closer, then choose **保存 PNG** to save the shot.
 

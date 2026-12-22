@@ -20,6 +20,7 @@ export function bindTouch(root,actions) {
       actions.drive(0,0)
     }
     if(p.key==='fire') actions.fire(false)
+    if(p.key==='aim'||p.key==='fire') actions.aimHeld([...pointers.values()].some(t=>t.key==='aim'||t.key==='fire'))
   }
   function resetTouch() {
     for(const id of pointers.keys()) release(id)
@@ -35,8 +36,9 @@ export function bindTouch(root,actions) {
       const gain=Math.max(0,Math.min(1,(length-4)/(p.radius-4)))/Math.max(1,length)
       actions.drive(-dy*gain,dx*gain)
     } else if(p.key==='fire'||p.key==='aim') {
-      if(dx) actions.aim(dx)
+      actions.aim(dx,dy)
       p.x=e.clientX
+      p.y=e.clientY
     }
   }
   root.addEventListener('pointerdown',e=>{
@@ -50,6 +52,7 @@ export function bindTouch(root,actions) {
     if([...pointers.values()].some(p=>p.key===key)) return
     const p={key,el,x:e.clientX,y:e.clientY}
     pointers.set(e.pointerId,p)
+    if(key==='aim'||key==='fire') actions.aimHeld(true)
     el.setPointerCapture(e.pointerId)
     el.classList.add('held')
     if(key==='stick') {

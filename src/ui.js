@@ -135,20 +135,21 @@ export function createUI(root,levels,actions) {
   function guide() {
     const rows=mobile?[
       ['左摇杆','上下前进倒车，左右转动车体'],
-      ['滑动画面','左右转动炮塔。回正键显示车头相对炮口的方向，点按对齐车头'],
+      ['滑动画面','左右转炮，上滑抬高，下滑压低。回正键对齐车头并恢复初始仰角'],
       ['开火','点按单发，按住连射，拖动微调瞄准'],
       ['开镜','放大观察，对准敌车查看距离和装甲'],
       ['白热','开启热成像，再点切回光学镜'],
       ['小地图','点按展开，再点收起'],
       ['战地摄影','暂停后进入，单指环绕，双指推拉']
     ]:[
-      ['W / S','前进 / 倒车'],['A / D','向左 / 向右转动车体'],['鼠标 / ← →','转动炮塔瞄准'],['Q','炮塔回正'],
+      ['W / S','前进 / 倒车'],['A / D','向左 / 向右转动车体'],['鼠标 / 方向键','左右转炮，上抬下压'],['Q','对齐车头并恢复初始仰角'],
       ['左键 / 空格','开火'],['按住右键','炮手镜 · 对准敌车辨识车型与距离'],['T','切换光学 / 白热模式'],['按住 Tab','展开战术地图'],['Esc / P','暂停 / 继续'],
       ['F','战地摄影 · 冻结战场 / 返回战斗'],['拖动 / 滚轮','摄影时环绕 / 推拉，也可用方向键和 + −'],['H','摄影时隐藏或显示工具栏'],
     ]
     overlay('guide','操作指南',`<div class="it-options"><h3>守住基地，消灭所有敌军。</h3>
       ${rows.map(([key,text])=>`<div class="it-row"><kbd>${key}</kbd>${text}</div>`).join('')}
-      ${mobile?'':`<p>M1E3 炮手镜可辨识 ${Object.values(models).join('、')}。准星对准无遮挡的敌车时，右侧显示车型、距离和剩余装甲。</p><p>鼠标未锁定时，移到画面左右边缘稍停即可连续转动炮塔，越靠边越快。移回画面内可停止，按 Q 回正。</p>`}${legend()}</div>`)
+      <p>准星固定在画面中央，对准敌车时变红。开镜后可小幅微调。</p>
+      ${mobile?'':`<p>M1E3 炮手镜可辨识 ${Object.values(models).join('、')}。准星对准无遮挡的敌车时，右侧显示车型、距离和剩余装甲。</p><p>鼠标未锁定时，按住 Shift 将指针移回画面中间，松开后继续瞄准。</p>`}${legend()}</div>`)
   }
   function legend(compact=false) {
     if(compact) return '<div class="it-legend"><span>我方</span><span>基地</span><span>敌军</span><span>补给</span><small>护 · 防护　修 · 修复　升 · 加速装填</small></div>'
@@ -381,7 +382,7 @@ export function createUI(root,levels,actions) {
       if(Math.cos(a)<=visible) angles.push(a)
     }
     // Narrow screens omit the compass. Heading still affects damage and threat arcs.
-    const sight=mobile&&[w,h,d,zoom,w>=500||flash?yaw:0,hit,flash,damageYaw,p.reload,p.reloadTime,...angles]
+    const sight=mobile&&[w,h,d,zoom,!!target,w>=500||flash?yaw:0,hit,flash,damageYaw,p.reload,p.reloadTime,...angles]
     if(!mobile||!same(sightState,sight)) {
       sightState=sight
       const c=hudCanvas.getContext('2d')
@@ -390,7 +391,7 @@ export function createUI(root,levels,actions) {
       const scale=Math.min(2.4,Math.max(1,Math.min(w/1440,h/900)))
       c.save()
       c.scale(scale,scale)
-      drawSight(c,w/scale,h/scale,yaw,zoom,p,hit,flash,damageYaw)
+      drawSight(c,w/scale,h/scale,yaw,zoom,p,hit,flash,damageYaw,!!target)
       c.restore()
       for(const a of angles) {
         c.beginPath()
@@ -402,7 +403,7 @@ export function createUI(root,levels,actions) {
       mapCanvas.parentElement.classList.toggle('it-big',!!map)
       pulses=pulses.filter(p=>now-p.at<720)
       if(mobile) {
-        const state=[halfFov,p.x,p.z,p.yaw,p.aim,p.hp,s.enemies.length,s.pickups.length,s.shells.length,pulses.length]
+        const state=[halfFov,p.x,p.z,p.yaw,yaw,p.hp,s.enemies.length,s.pickups.length,s.shells.length,pulses.length]
         for(const e of s.enemies) state.push(e.x,e.z,e.yaw,e.aim,e.hp)
         for(const item of s.pickups) state.push(item.x,item.z,item.kind)
         for(const shell of s.shells) state.push(shell.x,shell.z,shell.player)
@@ -415,9 +416,9 @@ export function createUI(root,levels,actions) {
           drawTerrain(mapCanvas,s.grid,s)
           terrain.getContext('2d').drawImage(mapCanvas,0,0)
         }
-        if(pulses.length||!same(mapState,state)) drawMap(mapCanvas,s.grid,s,pulses,now,halfFov,terrain)
+        if(pulses.length||!same(mapState,state)) drawMap(mapCanvas,s.grid,s,pulses,now,halfFov,terrain,yaw)
         mapState=state
-      } else drawMap(mapCanvas,s.grid,s,pulses,now,halfFov)
+      } else drawMap(mapCanvas,s.grid,s,pulses,now,halfFov,null,yaw)
       lastMap=now
     }
     const optics=$('.it-optics')
@@ -442,7 +443,7 @@ export function createUI(root,levels,actions) {
     if(now-lastText<65 && lastText) return
     lastText=now
     set($('.it-wave'),'textContent',mobile?`第 ${s.wave}/${s.waves} 波　剩 ${Math.max(0,s.total-s.kills)} 辆`:`第 ${s.wave}/${s.waves} 波　场上 ${s.enemies.length}　剩余 ${Math.max(0,s.total-s.kills)} 辆`)
-    const relative=Math.round(Math.atan2(Math.sin(p.yaw-p.aim),Math.cos(p.yaw-p.aim))*180/Math.PI)
+    const relative=Math.round(Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw))*180/Math.PI)
     const bearing=(relative>0?'右':relative<0?'左':'')+Math.abs(relative)+'°'
     if(mobile) set($('[data-touch=center] small'),'textContent',relative?bearing:'正前')
     else $('.it-speed small').textContent='车体 '+bearing
@@ -490,7 +491,7 @@ function drawTerrain(canvas,grid,s) {
     } else c.fillRect(i+.035,j+.035,.93,.93)
   }
 }
-function drawMap(canvas,grid,s,pulses,now,halfAngle,terrain) {
+function drawMap(canvas,grid,s,pulses,now,halfAngle,terrain,yaw) {
   const c=canvas.getContext('2d'),n=canvas.width/21
   if(terrain) {
     c.setTransform(1,0,0,1,0,0)
@@ -501,7 +502,7 @@ function drawMap(canvas,grid,s,pulses,now,halfAngle,terrain) {
   const pos=u=>10.5+u/9
   c.save()
   c.translate(pos(s.player.x),pos(s.player.z))
-  c.rotate(s.player.aim-Math.PI/2)
+  c.rotate(yaw-Math.PI/2)
   const cone=c.createRadialGradient(0,0,0,0,0,10)
   cone.addColorStop(0,'#b1dbd455');cone.addColorStop(1,'#b1dbd400')
   c.beginPath();c.moveTo(0,0);c.arc(0,0,10,-halfAngle,halfAngle);c.closePath()
@@ -540,7 +541,7 @@ function drawMap(canvas,grid,s,pulses,now,halfAngle,terrain) {
     c.beginPath()
     c.moveTo(0,-.81);c.lineTo(.55,.55);c.lineTo(0,.36);c.lineTo(-.55,.55);c.closePath()
     c.stroke();c.fill()
-    c.rotate(p.aim-p.yaw)
+    c.rotate((own?yaw:p.aim)-p.yaw)
     c.strokeStyle=own?'#fff':'#ffcbb4'
     c.beginPath();c.moveTo(0,0);c.lineTo(0,own?-1.75:-1);c.stroke()
     c.restore()
@@ -548,7 +549,7 @@ function drawMap(canvas,grid,s,pulses,now,halfAngle,terrain) {
   for(const e of s.enemies) tank(e,false)
   tank(s.player,true)
 }
-function drawSight(c,w,h,yaw,zoom,p,hit,flash,damageYaw) {
+function drawSight(c,w,h,yaw,zoom,p,hit,flash,damageYaw,onTarget) {
   const x=w/2,y=h/2, amber='#e99538', white='#e4efe3', r=Math.min(w,h)*.445
   c.save()
   if(zoom||flash>0) {
@@ -588,9 +589,9 @@ function drawSight(c,w,h,yaw,zoom,p,hit,flash,damageYaw) {
   }
   c.beginPath()
   for(let i=0;i<4;i++) {
-    if(i!==0 || zoom) {
-      line(0,-8,0,zoom?-r:-36)
-      if(zoom) for(let j=1;j<r/15;j++) {
+    if(zoom) {
+      line(0,-12,0,-r)
+      for(let j=1;j<r/15;j++) {
         const tick=j%5?3:7
         line(-tick,-j*15,tick,-j*15)
       }
@@ -620,7 +621,13 @@ function drawSight(c,w,h,yaw,zoom,p,hit,flash,damageYaw) {
     c.stroke()
     c.strokeStyle=white
   }
-  c.fillStyle=amber;c.fillRect(-1.5,-1.5,3,3)
+  const color=onTarget?'#ff614f':white
+  c.beginPath()
+  for(let i=0;i<4;i++) { line(0,-5,0,-13);c.rotate(Math.PI/2) }
+  c.strokeStyle='#081015db';c.lineWidth=3.5;c.stroke()
+  c.strokeStyle=color;c.lineWidth=onTarget?2:1.5;c.stroke()
+  c.fillStyle='#081015';c.fillRect(-2.5,-2.5,5,5)
+  c.fillStyle=onTarget?color:amber;c.fillRect(-1.5,-1.5,3,3)
   if(hit) {
     c.beginPath()
     for(let i=0;i<4;i++) { line(7,7,15,15);c.rotate(Math.PI/2) }
