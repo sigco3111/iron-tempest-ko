@@ -1,0 +1,68 @@
+name: Import Korean source and deploy Pages
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.repository == 'sigco3111/iron-tempest-ko' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      source: ${{ steps.import.outputs.source }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: import
+        name: Verify and apply staged source update
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_base=b2e47d32bfd4d2b050b5dbf9307b0d9170943670
+          patch=iron-tempest-source-import.patch
+          git merge-base --is-ancestor "$source_base" HEAD
+          actual=$(git diff --name-only "$source_base" HEAD)
+          expected=$'.github/workflows/pages.yml\niron-tempest-source-import.patch'
+          test "$actual" = "$expected"
+          printf '968a41b7d330f974140628cd438f139b2d46e6ec39d19b2cf82cc89e00112527  %s\n' "$patch" | sha256sum -c
+          git apply --index --check "$patch"
+          git apply --index "$patch"
+          git rm "$patch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Localize Iron Tempest into Korean and fix keyboard movement'
+          git push origin HEAD:refs/heads/main
+          printf 'source=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  pages:
+    needs: import
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.import.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install encoding tools
+        run: sudo apt-get update && sudo apt-get install -y webp ffmpeg
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:site
+        env:
+          IRON_DISABLE_METRICS: '1'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web
+      - uses: actions/deploy-pages@v4
+        id: deploy
