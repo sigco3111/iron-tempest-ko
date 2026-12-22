@@ -13,7 +13,7 @@ const html=`<!doctype html>
 <!-- 游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）
      Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>钢铁雷雨 · IRON TEMPEST</title><link rel="icon" href="data:,">
+<title>钢铁雷雨 · IRON TEMPEST</title><link rel="icon" href="data:image/svg+xml;base64,${(await readFile('site/favicon.svg')).toString('base64')}">
 <style>body{margin:0;background:#0c1114;overflow:hidden}#game,#ui{position:fixed;inset:0;width:100%;height:100%}
 ${source('.css').replace(/<\/style/gi,'<\\/style')}</style></head>
 <body><canvas id="game"></canvas><div id="ui"></div>

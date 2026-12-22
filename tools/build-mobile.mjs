@@ -68,7 +68,7 @@ const intro=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0c1114">
-<title>钢铁雷雨 · 手机版</title><link rel="icon" href="data:,">
+<title>钢铁雷雨 · 手机版</title><link rel="icon" href="data:image/svg+xml;base64,${(await readFile('site/favicon.svg')).toString('base64')}">
 <style>html,body{margin:0;background:#0c1114;overflow:hidden;overscroll-behavior:none}
 #game,#ui,#boot{position:fixed;inset:0;width:100%;height:100%;width:100dvw;height:100dvh}
 #boot{display:grid;place-content:center;color:#f8eddb;font:700 24px system-ui;text-align:center;letter-spacing:.15em}

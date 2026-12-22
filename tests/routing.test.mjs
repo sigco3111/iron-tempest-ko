@@ -45,6 +45,14 @@ if(process.env.IRON_ROUTE_BUILDS){
   for(const target of ['pages','github'])test(target+' links and worker release agree',async()=>{
     const dir=join(process.env.IRON_ROUTE_BUILDS,target)
     const html=await readFile(join(dir,'index.html'),'utf8')
+    for(const icon of ['favicon.ico','favicon.svg','apple-touch-icon.png']){
+      assert.deepEqual(await readFile(join(dir,icon)),await readFile(join('site',icon)))
+    }
+    for(const page of [html,await readFile(join(dir,'mobile.html'),'utf8'),await readFile(join(dir,'desktop.html'),'utf8')]){
+      assert.match(page,/<link rel="icon" href="favicon\.ico"/)
+      assert.match(page,/<link rel="icon" href="favicon\.svg"/)
+      assert.match(page,/<link rel="apple-touch-icon" href="apple-touch-icon\.png"/)
+    }
     const worker=await readFile(join(dir,'sw.js'),'utf8')
     const marker=html.match(/name="iron-release" content="([a-f0-9]+)"/)[1]
     assert.ok(worker.includes('"index":"'+marker+'"'))

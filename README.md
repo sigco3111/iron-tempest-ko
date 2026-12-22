@@ -8,7 +8,7 @@
 
 分享主链接即可。手机和触屏平板自动进入 `/mobile`，桌面电脑进入 `/desktop`。首次打开时，菜单一出现就能开始玩。
 
-离线单文件下载　[手机版 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [桌面版约 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
+离线单文件下载　[手机版 9.69 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [桌面版约 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
 
 ![雨中港口战区实景](media/harbor.webp)
 

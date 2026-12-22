@@ -48,6 +48,10 @@ The game mixes excerpts from these recordings with synthesized effects. The link
 
 ## 图标 · Interface icons
 
+网站与离线版图标通过 Better Icons 获取 [Pictogrammers 的 mdi:tank](https://pictogrammers.com/library/mdi/icon/tank/)，改为墨蓝色并加上琥珀色背景。采用 [Apache 2.0 许可](assets/icons/LICENSE)。
+
+The site and offline icons use Pictogrammers’ mdi:tank via Better Icons, recolored dark blue on amber under Apache 2.0.
+
 [Lucide](https://lucide.dev/) 图标采用 ISC 许可，其中源自 Feather 的图标采用 MIT 许可。完整版权声明见 [图标许可](assets/icons/LICENSE)。
 
 Lucide icons are distributed under the ISC license, with MIT terms for icons derived from Feather. See the [full icon notices](assets/icons/LICENSE).

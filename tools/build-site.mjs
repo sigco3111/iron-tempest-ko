@@ -13,8 +13,13 @@ async function emit(file,data){
 }
 const read=name=>readFile('site/'+name,'utf8')
 const cache=await read('cache.js'),start=await read('start.js')
+const icons=`<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">`
+for(const name of ['favicon.ico','favicon.svg','apple-touch-icon.png'])await emit(name,await readFile('site/'+name))
 const pages={},editions={}
 async function page(name,html){
+  html=html.replace('</title>','</title>\n'+icons)
   pages[name]=digest(html)
   html=html.replace('<head>','<head><meta name="iron-release" content="'+pages[name]+'">')
   await emit(name+'.html',html)
@@ -47,7 +52,7 @@ for(const edition of ['mobile','desktop']){
 <meta name="theme-color" content="#0c1114"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>钢铁雷雨 · ${mobile?'手机版':'IRON TEMPEST'}</title><link rel="icon" href="data:,">
+<title>钢铁雷雨 · ${mobile?'手机版':'IRON TEMPEST'}</title>
 <style>html,body{margin:0;background:#0c1114;overflow:hidden;overscroll-behavior:none}
 #game,#ui,#boot{position:fixed;inset:0;width:100%;height:100%;width:100dvw;height:100dvh}
 .it-corner::before{content:var(--cache-label);align-self:center;white-space:nowrap;color:#f8eddb;background:#071521a8;padding:.4em .75em;font:600 clamp(11px,1vw,15px)/1.4 system-ui;border-radius:3px}

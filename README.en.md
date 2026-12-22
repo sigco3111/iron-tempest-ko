@@ -6,7 +6,7 @@
 
 Share the main link with anyone. Phones and touchscreen tablets open `/mobile`, while desktop computers open `/desktop`. You can start playing as soon as the menu appears.
 
-Download a single HTML file for offline play · [Mobile · 9.68 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [Desktop · about 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
+Download a single HTML file for offline play · [Mobile · 9.69 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Mobile.html) · [Desktop · about 31 MB](https://github.com/williamyangcn/iron-tempest/releases/latest/download/Iron-Tempest-Desktop.html)
 
 ![A rainstorm over the harbor in Iron Tempest](media/harbor.webp)
 
