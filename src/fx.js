@@ -3,6 +3,7 @@ import effectsURL from '../assets/fx.webp'
 import combustionURL from '../assets/combustion.webp'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
+const mobile=typeof __MOBILE__!=='undefined'&&__MOBILE__
 const rand=Math.random, tau=Math.PI*2
 const up=new T.Vector3(0,1,0)
 const smokeColor=0x958c7f, flame=0xff8b25, gold=0xffdf91
@@ -16,11 +17,13 @@ export function makeFX(scene,high,theme,grid,manager){
   map.colorSpace=T.SRGBColorSpace
   scene.add(group)
   const capacity=high?384:168
-  function batch(geometry,material){
+  function batch(geometry,material,colors=true){
     const mesh=new T.InstancedMesh(geometry,material,capacity)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false;mesh.count=0
-    mesh.setColorAt(0,color);mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    if(colors){
+      mesh.setColorAt(0,color);mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    }
     group.add(mesh)
     return mesh
   }
@@ -110,7 +113,8 @@ export function makeFX(scene,high,theme,grid,manager){
             #include <colorspace_fragment>
           }`
       })
-      const m=batch(geometry,mat)
+      // The plume and ground shaders only consume transforms and opacity.
+      const m=batch(geometry,mat,!mobile)
       m.renderOrder=additive?5:2
       batches.push(m)
       return m
@@ -312,10 +316,12 @@ export function makeFX(scene,high,theme,grid,manager){
     const i=mesh.count++
     dummy.updateMatrix()
     mesh.setMatrixAt(i,dummy.matrix)
-    color.setHex(tint)
-    if(cooling>0)color.multiplyScalar(1+cooling*2.8)
-    if(mesh===fire||mesh===blast||mesh===sparks)color.multiplyScalar(high?(mesh===fire?2.62:3.08):1.4)
-    mesh.setColorAt(i,color)
+    if(mesh.instanceColor){
+      color.setHex(tint)
+      if(cooling>0)color.multiplyScalar(1+cooling*2.8)
+      if(mesh===fire||mesh===blast||mesh===sparks)color.multiplyScalar(high?(mesh===fire?2.62:3.08):1.4)
+      mesh.setColorAt(i,color)
+    }
     const uv=mesh.geometry.attributes.tileOrigin
     if(uv)uv.setXY(i,(tile%3)/3,(2-Math.floor(tile/3))/3)
     const opacity=mesh.geometry.attributes.opacityFactor
@@ -372,6 +378,14 @@ export function makeFX(scene,high,theme,grid,manager){
     }
   }
   const axis=new T.Vector3(),cross=new T.Vector3(),normal=new T.Vector3(),basis=new T.Matrix4()
+  function upload(attribute,count){
+    if(mobile){
+      // Stamps overwrite the live prefix, even if a previous frame was never drawn.
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0,count*attribute.itemSize)
+    }
+    attribute.needsUpdate=true
+  }
   function update(dt,camera,shells,anchor,player,enemies,frozen=false){
     if(frozen){
       axis.set(Math.sin(player.aim),0,-Math.cos(player.aim))
@@ -558,12 +572,21 @@ export function makeFX(scene,high,theme,grid,manager){
     }
     for(const mesh of batches){
       if(!mesh.count)continue
-      mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
-      if(mesh.geometry.attributes.opacityFactor)mesh.geometry.attributes.opacityFactor.needsUpdate=true
-      if(mesh.geometry.attributes.tileOrigin)mesh.geometry.attributes.tileOrigin.needsUpdate=true
+      const {opacityFactor,tileOrigin}=mesh.geometry.attributes
+      upload(mesh.instanceMatrix,mesh.count)
+      if(mesh.instanceColor)upload(mesh.instanceColor,mesh.count)
+      if(opacityFactor)upload(opacityFactor,mesh.count)
+      if(tileOrigin)upload(tileOrigin,mesh.count)
     }
   }
-  return {shot,impact,update,emberLight,dispose(){
+  function restart(nextGrid){
+    grid=nextGrid
+    marks.length=particles.length=sources.length=0
+    clock.value=cursor=trackTimer=0
+    for(const light of lights)light.intensity=0
+    // The first update rebuilds every batch and ember light from the new tanks.
+  }
+  return {shot,impact,update,emberLight,restart,dispose(){
     scene.remove(group)
     for(const mesh of batches){
       mesh.dispose();mesh.geometry.dispose();mesh.material.dispose()

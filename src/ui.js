@@ -39,6 +39,7 @@ export function createUI(root,levels,actions) {
   root.style.setProperty('--hero',`url("${hero}")`)
   function view(name,html) {
     resetTouch?.()
+    if(mobile) terrain=mapState=sightState=touchKeys=null
     sub=''
     screen=name
     root.dataset.view=name
@@ -299,6 +300,16 @@ export function createUI(root,levels,actions) {
     $('.it-interlude p').textContent=text
   }
   let lastMap=0, lastText=0, pulses=[]
+  let terrain, mapState, sightState, touchKeys
+  function same(previous,next) {
+    return previous?.length===next.length&&next.every((v,i)=>v===previous[i])
+  }
+  function set(el,key,value) {
+    if(!mobile||el[key]!==value) el[key]=value
+  }
+  function css(el,key,value) {
+    if(!mobile||el.style.getPropertyValue(key)!==value) el.style.setProperty(key,value)
+  }
   function playing(index) {
     selected=index
     sub=''
@@ -320,10 +331,12 @@ export function createUI(root,levels,actions) {
       <div class="it-map" ${mobile?'data-touch="map" role="button" aria-label="战术地图"':''}><canvas width="504" height="504"></canvas>${legend(mobile)}${mobile?'':'<small><b>N　北</b>TAB　战术地图</small>'}</div>${mobile?controls:''}`)
     hudCanvas=$('.it-sight')
     mapCanvas=$('.it-map canvas')
+    if(mobile) touchKeys={zoom:$('[data-touch=zoom]'),thermal:$('[data-touch=thermal]'),map:mapCanvas.parentElement}
   }
   function event(e) {
     const now=performance.now()
     let text=''
+    if(mobile&&e.type==='block') mapState=null
     if(e.type==='shot') pulses.push({x:e.x,z:e.z,own:e.player,at:now})
     if(e.type==='damage'&&e.target==='base') text='基地受损'
     if(e.type==='damage' && e.target==='player') { flashUntil=now+650;damageYaw=e.yaw }
@@ -338,7 +351,7 @@ export function createUI(root,levels,actions) {
     if(screen!=='battle') return
     if(mobile) {
       for(const [key,state] of [['zoom',zoom],['thermal',thermal],['map',map]]) {
-        const el=$(`[data-touch=${key}]`)
+        const el=touchKeys[key]
         if(el.getAttribute('aria-pressed')!==String(!!state)) el.setAttribute('aria-pressed',!!state)
       }
     }
@@ -349,39 +362,64 @@ export function createUI(root,levels,actions) {
     if(hudCanvas.width!==Math.round(w*d)||hudCanvas.height!==Math.round(h*d)) {
       hudCanvas.width=Math.round(w*d);hudCanvas.height=Math.round(h*d)
     }
-    const c=hudCanvas.getContext('2d')
-    c.setTransform(d,0,0,d,0,0)
-    c.clearRect(0,0,w,h)
-    const scale=Math.min(2.4,Math.max(1,Math.min(w/1440,h/900)))
-    c.save()
-    c.scale(scale,scale)
-    drawSight(c,w/scale,h/scale,aim??p.aim,zoom,p,hitUntil>now,clamp((flashUntil-now)/650),damageYaw)
-    c.restore()
     const halfFov=Math.atan(Math.tan((fov??(zoom?23:62))*Math.PI/360)*w/h)
     const visible=mobile?Math.cos(halfFov):.78
+    const yaw=aim??p.aim, hit=hitUntil>now, flash=clamp((flashUntil-now)/650)
+    const angles=[]
     for(const e of s.enemies) {
       const dx=e.x-p.x,dz=e.z-p.z
       if(dx*dx+dz*dz>48*48) continue
       const a=Math.atan2(dx,-dz)-p.aim
-      if(Math.cos(a)>visible) continue
-      c.beginPath()
-      c.arc(w/2,h/2,Math.min(w,h)*.29,a-Math.PI/2-.046,a-Math.PI/2+.046)
-      c.strokeStyle='#ff614fd9';c.lineWidth=3*scale;c.stroke()
+      if(Math.cos(a)<=visible) angles.push(a)
+    }
+    // Narrow screens omit the compass. Heading still affects damage and threat arcs.
+    const sight=mobile&&[w,h,d,zoom,w>=500||flash?yaw:0,hit,flash,damageYaw,p.reload,p.reloadTime,...angles]
+    if(!mobile||!same(sightState,sight)) {
+      sightState=sight
+      const c=hudCanvas.getContext('2d')
+      c.setTransform(d,0,0,d,0,0)
+      c.clearRect(0,0,w,h)
+      const scale=Math.min(2.4,Math.max(1,Math.min(w/1440,h/900)))
+      c.save()
+      c.scale(scale,scale)
+      drawSight(c,w/scale,h/scale,yaw,zoom,p,hit,flash,damageYaw)
+      c.restore()
+      for(const a of angles) {
+        c.beginPath()
+        c.arc(w/2,h/2,Math.min(w,h)*.29,a-Math.PI/2-.046,a-Math.PI/2+.046)
+        c.strokeStyle='#ff614fd9';c.lineWidth=3*scale;c.stroke()
+      }
     }
     if(now-lastMap>65 || mapCanvas.parentElement.classList.contains('it-big')!==!!map) {
       mapCanvas.parentElement.classList.toggle('it-big',!!map)
       pulses=pulses.filter(p=>now-p.at<720)
-      drawMap(mapCanvas,s.grid,s,pulses,now,halfFov)
+      if(mobile) {
+        const state=[halfFov,p.x,p.z,p.yaw,p.aim,p.hp,s.enemies.length,s.pickups.length,s.shells.length,pulses.length]
+        for(const e of s.enemies) state.push(e.x,e.z,e.yaw,e.aim,e.hp)
+        for(const item of s.pickups) state.push(item.x,item.z,item.kind)
+        for(const shell of s.shells) state.push(shell.x,shell.z,shell.player)
+        if(!terrain) {
+          terrain=document.createElement('canvas')
+          terrain.width=mapCanvas.width
+          terrain.height=mapCanvas.height
+        }
+        if(!mapState) {
+          drawTerrain(mapCanvas,s.grid,s)
+          terrain.getContext('2d').drawImage(mapCanvas,0,0)
+        }
+        if(pulses.length||!same(mapState,state)) drawMap(mapCanvas,s.grid,s,pulses,now,halfFov,terrain)
+        mapState=state
+      } else drawMap(mapCanvas,s.grid,s,pulses,now,halfFov)
       lastMap=now
     }
     const optics=$('.it-optics')
-    optics.hidden=!zoom||map
+    set(optics,'hidden',!zoom||!!map)
     if(zoom&&!map) {
       const channel=$('.it-channel strong')
       const mode=thermal?'白热':'光学'
       if(channel.textContent!==mode) channel.textContent=mode
       const readout=$('.it-ranging')
-      readout.hidden=!target
+      set(readout,'hidden',!target)
       if(target) {
         const distance=Math.round(target.distance)+' m'
         if(readout.children[0].textContent!==models[target.type]) readout.children[0].textContent=models[target.type]
@@ -395,26 +433,26 @@ export function createUI(root,levels,actions) {
     }
     if(now-lastText<65 && lastText) return
     lastText=now
-    $('.it-wave').textContent=mobile?`第 ${s.wave}/${s.waves} 波　剩 ${Math.max(0,s.total-s.kills)} 辆`:`第 ${s.wave}/${s.waves} 波　场上 ${s.enemies.length}　剩余 ${Math.max(0,s.total-s.kills)} 辆`
+    set($('.it-wave'),'textContent',mobile?`第 ${s.wave}/${s.waves} 波　剩 ${Math.max(0,s.total-s.kills)} 辆`:`第 ${s.wave}/${s.waves} 波　场上 ${s.enemies.length}　剩余 ${Math.max(0,s.total-s.kills)} 辆`)
     const relative=Math.round(Math.atan2(Math.sin(p.yaw-p.aim),Math.cos(p.yaw-p.aim))*180/Math.PI)
     const bearing=(relative>0?'右':relative<0?'左':'')+Math.abs(relative)+'°'
-    if(mobile) $('[data-touch=center] small').textContent=relative?bearing:'正前'
+    if(mobile) set($('[data-touch=center] small'),'textContent',relative?bearing:'正前')
     else $('.it-speed small').textContent='车体 '+bearing
-    $('.it-speed span').textContent=`${Math.round(p.speed*3.6)} km/h${p.rank?'  ·  强化 '+p.rank:''}`
+    set($('.it-speed span'),'textContent',`${Math.round(p.speed*3.6)} km/h${p.rank?'  ·  强化 '+p.rank:''}`)
     const load=$('.it-load')
-    load.style.setProperty('--loaded',clamp(1-p.reload/p.reloadTime)*100+'%')
-    load.querySelector('b').textContent=p.reload>0?(Math.ceil(p.reload*10)/10).toFixed(1)+' s':'就绪'
-    $('.it-shield').hidden=!(p.shield>0)
-    $('.it-shield span').textContent='护盾 '+Math.ceil(p.shield)+'s'
+    css(load,'--loaded',clamp(1-p.reload/p.reloadTime)*100+'%')
+    set(load.querySelector('b'),'textContent',p.reload>0?(Math.ceil(p.reload*10)/10).toFixed(1)+' s':'就绪')
+    set($('.it-shield'),'hidden',!(p.shield>0))
+    set($('.it-shield span'),'textContent','护盾 '+Math.ceil(p.shield)+'s')
     root.querySelectorAll('.it-life').forEach((row,i)=>{
       const v=i?s.base:p
-      row.style.setProperty('--step',100/v.maxHp+'%')
-      row.querySelector('meter').value=clamp(v.hp/v.maxHp)
-      row.querySelector('b').textContent=Math.max(0,Math.ceil(v.hp))
+      css(row,'--step',100/v.maxHp+'%')
+      set(row.querySelector('meter'),'value',clamp(v.hp/v.maxHp))
+      set(row.querySelector('b'),'textContent',String(Math.max(0,Math.ceil(v.hp))))
       row.classList.toggle('it-low',v.hp<v.maxHp*.34)
     })
-    $('.it-danger').hidden=!s.baseDanger
-    $('.it-msg').textContent=now<msgUntil?message:''
+    set($('.it-danger'),'hidden',!s.baseDanger)
+    set($('.it-msg'),'textContent',now<msgUntil?message:'')
   }
   return {fullscreenHelp,resetTouch,progress,previewLoading,menu,playing,photo,photoReadout,togglePhoto,photoError,pause,result,hud,event,loading,error,onEscape}
 }
@@ -422,7 +460,7 @@ export function createUI(root,levels,actions) {
 const finaleNames={port:'港口雷暴',city:'城区夜火',dunes:'沙暴',snow:'极光',forest:'落日',foundry:'钢水',tunnel:'应急灯'}
 const zones={port:'雨中港口',city:'城区',dunes:'沙漠',snow:'雪谷',forest:'树林',foundry:'钢厂',tunnel:'半地下拱廊'}
 const colors={S:'#86939a',B:'#bc8765',W:'#246798',F:'#376455',H:'#ffa947'}
-function drawMap(canvas,grid,s,pulses,now,halfAngle) {
+function drawTerrain(canvas,grid,s) {
   const c=canvas.getContext('2d'),n=canvas.width/21
   c.setTransform(n,0,0,n,0,0)
   c.fillStyle='#081417'
@@ -443,6 +481,14 @@ function drawMap(canvas,grid,s,pulses,now,halfAngle) {
       c.fillStyle='#202222';c.font='bold .88px Arial';c.textAlign='center';c.fillText('H',i+.5,j+.81)
     } else c.fillRect(i+.035,j+.035,.93,.93)
   }
+}
+function drawMap(canvas,grid,s,pulses,now,halfAngle,terrain) {
+  const c=canvas.getContext('2d'),n=canvas.width/21
+  if(terrain) {
+    c.setTransform(1,0,0,1,0,0)
+    c.drawImage(terrain,0,0)
+    c.setTransform(n,0,0,n,0,0)
+  } else drawTerrain(canvas,grid,s)
   if(!s) return
   const pos=u=>10.5+u/9
   c.save()

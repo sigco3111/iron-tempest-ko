@@ -347,6 +347,12 @@ export function buildLandmark({root,theme,grid,cell,high,region,plateMap,standar
   batches.clear()
   let collapse=-1
   return {
+    restart(){
+      collapse=-1;surge=0
+      fixed.visible=true
+      fixed.rotation.z=fixed.position.y=0
+      fixed.scale.y=1
+    },
     event(power){surge=power},
     breakAt(id,live){
       if(collapse>=0||!supports.has(id))return

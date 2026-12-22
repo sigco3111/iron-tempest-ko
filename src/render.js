@@ -7,6 +7,18 @@ import {makeFX} from './fx.js'
 import {makeOptics} from './optics.js'
 
 const mobile=typeof __MOBILE__!=='undefined'&&__MOBILE__
+
+if(mobile){
+  // Three r180: skip direct lighting and shadow lookups only for zero contribution.
+  // These chunk boundaries must be rechecked when upgrading Three.
+  const shader=T.ShaderChunk.lights_fragment_begin
+  T.ShaderChunk.lights_fragment_begin=shader
+    .replace(/getPointLightInfo\( pointLight, geometryPosition, directLight \);[\s\S]*?RE_Direct\([^;]*;/, block=>
+      'if (pointLight.color != vec3(0.) && (pointLight.distance <= 0. || distance(pointLight.position,geometryPosition) < pointLight.distance)) {\n'+block+'\n}')
+    .replace(/getDirectionalLightInfo\( directionalLight, directLight \);[\s\S]*?RE_Direct\([^;]*;/, block=>
+      'if (dot(geometryNormal,directionalLight.direction) > 0.) {\n'+block+'\n}')
+}
+
 const lootColors={upgrade:0xffb139,repair:0x55ff9a,shield:0x48caff}
 const clamp=T.MathUtils.clamp
 
@@ -89,23 +101,30 @@ function makeThermal(){
   screen.add(quad)
   const originals=new Map()
   return {
-    draw(renderer,scene,camera,tanks){
-      buffer.setSize(renderer.domElement.width,renderer.domElement.height)
+    draw(renderer,scene,camera,tanks,warmupGroup=null){
+      // Only the offscreen warmup uses 1×1. Live thermal always matches the canvas.
+      if(warmupGroup)buffer.setSize(1,1)
+      else buffer.setSize(renderer.domElement.width,renderer.domElement.height)
       for(const model of tanks.values())model.root.traverse(o=>{
         if(o.isMesh){originals.set(o,o.material);o.material=armor}
       })
-      const previous=renderer.getRenderTarget()
+      const previous=renderer.getRenderTarget(),wasThermal=camera.userData.thermal
       try{
         camera.userData.thermal=true
         renderer.setRenderTarget(buffer)
+        if(warmupGroup){
+          renderer.compile(warmupGroup,camera,scene)
+          renderer.compile(scene,camera)
+        }
         renderer.render(scene,camera)
       }finally{
-        camera.userData.thermal=false
+        camera.userData.thermal=wasThermal
         renderer.setRenderTarget(previous)
         for(const [mesh,mat] of originals)mesh.material=mat
         originals.clear()
       }
-      renderer.render(screen,lens)
+      if(warmupGroup)renderer.compile(screen,lens)
+      else renderer.render(screen,lens)
     },
     dispose(){
       buffer.dispose();armor.dispose();quad.material.dispose();quad.geometry.dispose()
@@ -121,14 +140,16 @@ export function createView(canvas){
   const camera=new T.PerspectiveCamera(62,1,.045,1600)
   camera.rotation.order='YXZ'
   // A second depth buffer pass keeps the near gun and hull clear of map geometry.
-  const cabin=new T.Scene(),cockpit=makeCockpit()
+  const cabin=new T.Scene()
+  let cockpit=makeCockpit()
   const key=new T.DirectionalLight(),fill=new T.HemisphereLight(),flash=new T.PointLight(0xff912f,0,9,1.6)
   const bounce=new T.PointLight(0xffa256,0,17,1.85)
   const rim=new T.DirectionalLight(0xbad9fc)
   rim.position.set(-.72,.47,-.91)
   cabin.add(camera,key,fill,flash,bounce,rim)
   camera.add(cockpit.root)
-  const own=makeTank('m1'),tanks=new Map(),wrecks=[],drops=new Map()
+  let own=makeTank('m1')
+  const tanks=new Map(),wrecks=[],drops=new Map()
   const [crate,beacon]=supplyCase()
   const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.59,metalness:.31})
   const char=new T.MeshStandardMaterial({color:0x353331,roughness:.95})
@@ -137,6 +158,7 @@ export function createView(canvas){
   const orbit=new T.PerspectiveCamera(51,1,.075,1600)
   let zoomTime,previousYaw,filteredSpeed,pitchLag,bank,travel,shotAge
   let scene,world,fx,high,ultra,intro,kick,shock,roll,elapsed,sensor,optics
+  let warmupGroup,warmupWreck
   let shade,skyFill,afterglow,wetTime,compiling
   const passed=new WeakSet()
   let width,height,portrait=0
@@ -165,6 +187,8 @@ export function createView(canvas){
     // Three polls the program on each material. Keep it alive until polling ends.
     if(compiling)return compiling.then(clear,clear)
     if(!scene)return
+    warmupWreck?.dispose()
+    warmupGroup=warmupWreck=null
     sensor?.dispose();sensor=null
     optics?.dispose();optics=null
     cabin.environment=cabin.fog=skyFill=null
@@ -195,20 +219,36 @@ export function createView(canvas){
     for(let r=0;r<s.grid.length;r++)for(let c=0;c<s.grid[r].length;c++)if(s.grid[r][c]==='B'){
       for(let q=0;q<4;q++)if(!(s.blocks[r][c]&(1<<q)))world.removeBlock(r,c,q)
     }
-    shade=1;afterglow=wetTime=bounce.intensity=0
     fx=makeFX(scene,high,s.level.theme,s.grid,mobile?world.manager:undefined)
+    reset(s)
+    if(mobile){
+      onProgress(0)
+      return Promise.all([world.ready,armorReady()])
+    }
+    return world.ready
+  }
+  function reset(s){
     scene.add(own.root)
+    shade=1;afterglow=wetTime=bounce.intensity=0
     intro=s.time===0
     kick=shock=roll=elapsed=0
     zoomTime=filteredSpeed=pitchLag=bank=travel=0
     shotAge=1;previousYaw=s.player.yaw
     flash.intensity=0
     camera.fov=62;camera.updateProjectionMatrix()
-    if(mobile){
-      onProgress(0)
-      return Promise.all([world.ready,armorReady()])
-    }
-    return world.ready
+  }
+  function restart(s){
+    for(const t of tanks.values())scene.remove(t.root)
+    for(const w of wrecks){scene.remove(w.root);w.material.dispose()}
+    for(const drop of drops.values())scene.remove(drop)
+    tanks.clear();wrecks.length=0;drops.clear()
+    // Fresh vehicle joints share cached geometry, paint and textures.
+    scene.remove(own.root);camera.remove(cockpit.root)
+    own=makeTank('m1');cockpit=makeCockpit()
+    camera.add(cockpit.root)
+    world.restart(s.grid);fx.restart(s.grid);optics?.restart()
+    resize()
+    reset(s)
   }
   function place(model,t,dt){
     model.root.position.set(t.x,0,t.z)
@@ -252,6 +292,25 @@ export function createView(canvas){
       obj.position.y=3.5*(1-fall*fall)+.018
     }
   }
+  function wreckMaterial(){
+    const material=char.clone()
+    if(high){
+      material.emissive.setHex(0xeb3206)
+      material.onBeforeCompile=shader=>{
+        shader.vertexShader='varying vec3 scorched;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nscorched=(modelMatrix*vec4(transformed,1.)).xyz;')
+        shader.fragmentShader='varying vec3 scorched;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+          vec3 p=scorched;
+          float vein=sin(dot(p,vec3(3.,8.,4.))+sin(p.z*13.+p.x*7.)*2.1);
+          float fleck=sin(dot(p,vec3(36.,21.,-57.))+vein*4.);
+          diffuseColor.rgb*=.54+.26*vein+.19*fleck;
+          totalEmissiveRadiance*=smoothstep(.74,1.68,p.y)*
+            (.024+.73*smoothstep(1.18,1.71,vein+fleck*.81));
+        `)
+      }
+    }
+    return material
+  }
   function event(e){
     if(!scene)return
     if(e.type==='block')world.removeBlock(e.row,e.col,e.q)
@@ -282,22 +341,7 @@ export function createView(canvas){
       tanks.delete(e.id);model.update(0,0,0,1)
       model.turret.position.y-=.29
       model.turret.rotation.z=.037;model.turret.rotation.x=.056
-      const material=char.clone()
-      if(high){
-        material.emissive.setHex(0xeb3206)
-        material.onBeforeCompile=shader=>{
-          shader.vertexShader='varying vec3 scorched;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-            '#include <begin_vertex>\nscorched=(modelMatrix*vec4(transformed,1.)).xyz;')
-          shader.fragmentShader='varying vec3 scorched;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-            vec3 p=scorched;
-            float vein=sin(dot(p,vec3(3.,8.,4.))+sin(p.z*13.+p.x*7.)*2.1);
-            float fleck=sin(dot(p,vec3(36.,21.,-57.))+vein*4.);
-            diffuseColor.rgb*=.54+.26*vein+.19*fleck;
-            totalEmissiveRadiance*=smoothstep(.74,1.68,p.y)*
-              (.024+.73*smoothstep(1.18,1.71,vein+fleck*.81));
-          `)
-        }
-      }
+      const material=wreckMaterial()
       model.root.traverse(o=>{if(o.isMesh)o.material=material})
       wrecks.push({root:model.root,age:0,material})
     }
@@ -444,16 +488,32 @@ export function createView(canvas){
     bounce.intensity*=Math.exp(-dt*11)
     kick*=Math.exp(-dt*17);shock*=Math.exp(-dt*7);flash.intensity*=Math.exp(-dt*22)
   }
+  function prepareMaterials(){
+    if(warmupGroup)return
+    // Keep these variants alive across retries without adding meshes to the battlefield.
+    warmupWreck=wreckMaterial()
+    warmupGroup=new T.Group()
+    warmupGroup.add(new T.Mesh(crate,warmupWreck),new T.Mesh(crate,metal),new T.Mesh(beacon,luminous.repair))
+    renderer.compile(warmupGroup,camera,scene)
+  }
   async function compile(s,interior){
     if(interior){
       cabin.fog=scene.fog
       cabin.environment=scene.environment
-    }else vehicles(s,0)
+    }else{
+      vehicles(s,0)
+      if(mobile)prepareMaterials()
+    }
     compiling=renderer.compileAsync(interior?cabin:scene,camera)
     try{await compiling}finally{compiling=null}
   }
   function warmup(s){
     frame(s,0,{activeInput:true})
+    if(mobile){
+      prepareMaterials()
+      sensor??=makeThermal()
+      sensor.draw(renderer,scene,camera,tanks,warmupGroup)
+    }
     intro=s.time===0
   }
   function destroy(){
@@ -462,5 +522,5 @@ export function createView(canvas){
     for(const resource of [crate,beacon,metal,char,...Object.values(luminous)])resource.dispose()
     renderer.dispose()
   }
-  return {load,compile,warmup,frame,event,resize,clear,destroy,get fov(){return camera.fov}}
+  return {load,compile,warmup,restart,frame,event,resize,clear,destroy,get fov(){return camera.fov}}
 }

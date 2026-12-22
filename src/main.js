@@ -77,7 +77,7 @@ const touch={
   },
   enterPhoto(){if(state==='paused')enterPhoto()}
 }
-const ui=createUI(root,LEVELS,{...touch,start,resume,restart:()=>start(LEVELS.indexOf(sim.level)),pause,home,preview,savePhoto,leavePhoto,
+const ui=createUI(root,LEVELS,{...touch,start,resume,restart:()=>start(LEVELS.indexOf(sim.level),true),pause,home,preview,savePhoto,leavePhoto,
   lens(name,value){photo[name]=value; photoDirty=true},
   change(patch){
     Object.assign(options,patch)
@@ -179,9 +179,10 @@ function fail(error,message){
   if(mobile){window.ironPack.cancelUnlock?.();view?.clear()}
   ui.error(message||'无法加载三维场景，请检查浏览器的 WebGL 2 与硬件加速设置。')
 }
-const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-async function start(i){
+const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>mobile?setTimeout(resolve,0):requestAnimationFrame(resolve)))
+async function start(i,retry=false){
   if(!validIndex(i)||state==='loading')return
+  const reuse=mobile&&retry&&(state==='paused'||state==='result')&&sim.level===LEVELS[i]&&quality===options.quality
   const id=++loadId
   const progress=(fraction,label)=>{if(id===loadId)ui.progress(fraction,label)}
   state='loading'
@@ -191,13 +192,15 @@ async function start(i){
   stopPreview()
   release()
   capture()
-  ui.loading(i)
+  if(!reuse)ui.loading(i)
   try{
     audio?.destroy()
     if(mobile){
       audio=null
       window.ironPack.unlock()
       toggleScreen(true)
+    }
+    if(mobile&&!reuse){
       progress(0,'准备战区资源')
       await Promise.all([paint(),view?.clear()])
       if(id!==loadId)return
@@ -216,16 +219,19 @@ async function start(i){
     audio=createAudio()
     audio.setOptions(options)
     audio.unlock()
-    if(mobile)progress(.42,'组装装甲与火控')
-    await paint()
-    if(id!==loadId)return
-    if(view)view.clear()
-    else view=createView(canvas)
+    if(!reuse){
+      if(mobile)progress(.42,'组装装甲与火控')
+      await paint()
+      if(id!==loadId)return
+      if(view)view.clear()
+      else view=createView(canvas)
+    }
     sim=createSim(i,handleEvent)
     aim=sim.player.aim
     audio.scene(sim.level.theme,{grid:sim.grid,blocks:sim.blocks,seed:sim.level.seed})
     quality=options.quality
-    if(mobile){
+    if(reuse)view.restart(sim)
+    else if(mobile){
       progress(.52,'构建战场')
       await paint()
       if(id!==loadId)return
@@ -241,7 +247,7 @@ async function start(i){
       if(id!==loadId)return
       await view.compile(sim,true)
       if(id!==loadId)return
-      progress(.93,'预热驾驶舱')
+      progress(.93,'预热驾驶舱与热成像')
       await paint()
       if(id!==loadId)return
       view.warmup(sim)

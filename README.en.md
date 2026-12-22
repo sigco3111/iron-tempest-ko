@@ -27,7 +27,7 @@ With stereo headphones on, choose **作战设置** (Settings) and **耳机** (He
 
 ## At the controls
 
-On a phone, play in portrait or landscape. While the battlefield loads, drag the sight onto the red target and tap **试射** to practice. The mission starts automatically. On desktop, allow the browser to capture your mouse for continuous turret rotation.
+On a phone, play in portrait or landscape. Retry the same mission from the pause or results screen at the same quality setting to jump straight back into battle. While the battlefield loads, drag the sight onto the red target and tap **试射** to practice. The mission starts automatically. On desktop, allow the browser to capture your mouse for continuous turret rotation.
 
 | Action | Mobile | Desktop |
 | --- | --- | --- |

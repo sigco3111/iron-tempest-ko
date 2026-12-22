@@ -61,15 +61,28 @@ function paint(size,draw) {
 function grain(ctx,n,random,strength) {
   const pixels=ctx.getImageData(0,0,n,n), a=pixels.data
   const field=new Float32Array(n*n)
+  // Reuse horizontal interpolation across each strip, without rounding it to Float32.
+  const top=new Float64Array(n),bottom=new Float64Array(n)
   for(let k=4;k<=n;k*=4) {
-    const values=Float32Array.from({length:k*k},()=>random()-.5)
+    if(k===n) {
+      for(let i=0;i<field.length;i++) field[i]+=Math.fround(random()-.5)
+      break
+    }
+    const values=new Float32Array(k*k)
+    for(let i=0;i<values.length;i++) values[i]=random()-.5
+    let previousJ=-1
     for(let y=0;y<n;y++){
-      const v=y*k/n,j=v|0,t=v-j,next=((j+1)%k)*k,row=j*k
-      for(let x=0;x<n;x++){
-        const u=x*k/n,i=u|0,s=u-i,b=(i+1)%k
-        field[y*n+x]+=((1-s)*values[row+i]+s*values[row+b])*(1-t)+
-          ((1-s)*values[next+i]+s*values[next+b])*t
+      const v=y*k/n,j=v|0,t=v-j
+      if(j!==previousJ) {
+        previousJ=j
+        const row=j*k,next=((j+1)%k)*k
+        for(let x=0;x<n;x++){
+          const u=x*k/n,i=u|0,s=u-i,b=(i+1)%k
+          top[x]=(1-s)*values[row+i]+s*values[row+b]
+          bottom[x]=(1-s)*values[next+i]+s*values[next+b]
+        }
       }
+      for(let x=0;x<n;x++) field[y*n+x]+=top[x]*(1-t)+bottom[x]*t
     }
   }
   for(let i=0;i<field.length;i++) {
@@ -1478,7 +1491,7 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
     }
   }
   const weather=addWeather({root,theme,seed,high,key,hemi,sky,halo,noise,landmark,emergency})
-  let storm
+  let storm,travel
   if(port||snow||dunes||forest||tunnel){
     const count=tunnel?(high?680:230):Math.floor((high?1600:700)*[1,.68,1.25,1.13,1.48][stage-1])
     const points=new Float32Array(count*6),tints=new Float32Array(count*8)
@@ -1496,6 +1509,27 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
     geometry.setAttribute('color',new T.BufferAttribute(tints,4))
     storm=new T.LineSegments(geometry,new T.LineBasicMaterial({vertexColors:true,color:dunes?0xffdaa4:0xdceeff,transparent:true,
       opacity:tunnel?.26:snow?.68:dunes?.17:.107,depthWrite:false}))
+    if(mobile){
+      travel=new T.Vector2()
+      // Both ends wrap on the leading vertex, even when the tail crosses first.
+      const head=new Float32Array(count*4)
+      for(let i=0;i<count;i++){
+        head[i*4]=head[i*4+2]=points[i*6]
+        head[i*4+1]=head[i*4+3]=points[i*6+1]
+      }
+      geometry.setAttribute('head',new T.BufferAttribute(head,2))
+      storm.material.onBeforeCompile=shader=>{
+        shader.uniforms.travel={value:travel}
+        shader.vertexShader='attribute vec2 head;uniform vec2 travel;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          vec2 offset=travel;
+          vec2 lead=head+travel;
+          if(lead.x>27.)offset.x-=54.;
+          if(lead.x< -27.)offset.x+=54.;
+          if(lead.y< -10.)offset.y+=26.;
+          vec3 transformed=position+vec3(offset,0.);
+        `)
+      }
+    }
     storm.frustumCulled=false;root.add(storm)
   }
   // Damage uses visual-only pools. Loading an already damaged level must not replay the blast.
@@ -1512,6 +1546,11 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
   const scorch=new T.InstancedMesh(upright,new T.MeshBasicMaterial({map:scars,transparent:true,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),high?64:24)
   scorch.count=0;scorch.frustumCulled=false;scorch.name='steel-impact';root.add(scorch)
+  // r180 merges overlapping ranges at upload, including hits before the next draw.
+  function changed(attribute,index,count=1){
+    if(mobile)attribute.addUpdateRange(index*attribute.itemSize,count*attribute.itemSize)
+    attribute.needsUpdate=true
+  }
   let cursor=0,blast=false
   function impact(e){
     blast=e.kind==='brick'
@@ -1531,13 +1570,15 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
     dummy.position.set(nx?X+nx*reach:e.x,2.09+scatter()*.24,nz?Z+nz*reach:e.z)
     dummy.rotation.set(0,Math.atan2(nx,nz),scatter()*PI,'YXZ')
     dummy.scale.setScalar(.71+scatter()*.49);dummy.updateMatrix()
-    scorch.setMatrixAt(cursor,dummy.matrix);scorch.instanceMatrix.needsUpdate=true
+    scorch.setMatrixAt(cursor,dummy.matrix);changed(scorch.instanceMatrix,cursor)
     cursor=(cursor+1)%scorch.instanceMatrix.count
     scorch.count=Math.min(scorch.instanceMatrix.count,scorch.count+1)
   }
   const fragments=high?17:8
   const remains=new T.InstancedMesh(cube,granite,parts.size*fragments)
   remains.count=0;remains.frustumCulled=false;remains.receiveShadow=true;remains.name='brick-remains'
+  // Allocate the color buffer with the empty pool, not on the first hit.
+  if(mobile)remains.instanceColor=new T.InstancedBufferAttribute(new Float32Array(remains.instanceMatrix.count*3),3)
   root.add(remains)
   const falling=[],loosening=[],hidden=new T.Matrix4().makeScale(0,0,0)
   function fallPiece(piece,t){
@@ -1548,13 +1589,40 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
     dummy.scale.set(piece.w*(2.45-1.45*u),piece.w*(1.6-1.23*u),piece.w*(1.14-.57*u))
     dummy.updateMatrix();remains.setMatrixAt(piece.i,dummy.matrix)
   }
+  const initialScatter=scatterSeed,damaged=[]
+  function restart(nextGrid){
+    grid=nextGrid
+    for(const {id,items,matrices} of damaged){
+      parts.set(id,items)
+      items.forEach(([batch,index],i)=>{
+        dummy.matrix.fromArray(matrices,i*16)
+        batch.mesh.setMatrixAt(index,dummy.matrix)
+        changed(batch.mesh.instanceMatrix,index)
+      })
+    }
+    damaged.length=loosening.length=falling.length=0
+    cursor=scorch.count=remains.count=0
+    blast=false
+    scatterSeed=initialScatter
+    landmark?.restart()
+    travel?.set(0,0)
+  }
   return {
-    impact,
+    restart,impact,
     ready,manager,key,sunPosition,sunVisible:forest||dunes||!final&&(port||snow),
     removeBlock(row,col,quadrant){
       const id=(row*grid.length+col)*4+quadrant,items=parts.get(id)
       const live=blast;blast=false
       if(!items)return
+      if(mobile){
+        // Keep only the original transforms of pieces actually hit this battle.
+        const matrices=new Float32Array(items.length*16)
+        items.forEach(([batch,index],i)=>{
+          batch.mesh.getMatrixAt(index,dummy.matrix)
+          dummy.matrix.toArray(matrices,i*16)
+        })
+        damaged.push({id,items,matrices})
+      }
       landmark?.breakAt(id,live)
       let top=4.8,slots=high?11:5
       for(let [batch,index] of items){
@@ -1573,7 +1641,7 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
           }
         }
         batch.mesh.setMatrixAt(index,hidden)
-        batch.mesh.instanceMatrix.needsUpdate=true
+        changed(batch.mesh.instanceMatrix,index)
       }
       parts.delete(id)
       const x=(col+(quadrant%2?.75:.25))*cell-edge
@@ -1587,7 +1655,8 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
         if(live)falling.push(piece)
         fallPiece(piece,live?0:piece.duration)
       }
-      remains.instanceMatrix.needsUpdate=true;remains.instanceColor.needsUpdate=true
+      changed(remains.instanceMatrix,remains.count-fragments,fragments)
+      changed(remains.instanceColor,remains.count-fragments,fragments)
     },
     update(dt,time,camera){
       rainTime.value=time
@@ -1604,12 +1673,13 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
           dummy.scale.y*=1-u;dummy.updateMatrix()
           p.mesh.setMatrixAt(p.index,dummy.matrix)
         }
-        p.mesh.instanceMatrix.needsUpdate=true
+        changed(p.mesh.instanceMatrix,p.index)
       }
       if(dt>0&&falling.length){
         for(let i=falling.length-1;i>=0;i--){
           const p=falling[i]
           p.age+=dt;fallPiece(p,p.age)
+          if(mobile)remains.instanceMatrix.addUpdateRange(p.i*16,16)
           if(p.age>=p.duration)falling.splice(i,1)
         }
         remains.instanceMatrix.needsUpdate=true
@@ -1631,9 +1701,15 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
       }
       if(storm){
         storm.position.copy(camera.position)
+        const dx=dt*(tunnel?.21:dunes?14:snow?1.1:-8.25),dy=-dt*(tunnel?.08:dunes?.8:snow?2:25)
+        if(mobile){
+          travel.x=(travel.x+dx)%54
+          travel.y=(travel.y+dy)%26
+          return
+        }
         const pos=storm.geometry.attributes.position,a=pos.array
         for(let k=0;k<a.length;k+=6){
-          let x=dt*(tunnel?.21:dunes?14:snow?1.1:-8.25),y=-dt*(tunnel?.08:dunes?.8:snow?2:25)
+          let x=dx,y=dy
           if(a[k]+x>27)x-=54
           if(a[k]+x<-27)x+=54
           if(a[k+1]+y<-10)y+=26

@@ -226,6 +226,7 @@ export function makeOptics(renderer,theme){
     renderer.render(screen,lens)
   }
   return {
+    restart(){hitTime=-1},
     begin(){
       const {width:w,height:h}=renderer.domElement
       hdr.setSize(w,h)

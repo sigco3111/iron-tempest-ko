@@ -33,3 +33,21 @@ node tools/mobile-check.mjs --webkit
 Temporary files use the system temp directory. The audio notes in `sound.md` describe the original recordings. Use `IRON_ACOUSTICS_DIR` to choose an output folder for `node tests/acoustics.mjs --wav`.
 
 临时文件放在系统临时目录。原录音说明见 `sound.md`。可用环境变量 `IRON_ACOUSTICS_DIR` 指定 `node tests/acoustics.mjs --wav` 的输出目录。
+
+## Mobile comparison / 手机版性能对照
+
+[手机性能说明与局部测量 · Mobile performance and isolated measurements](mobile-performance.md)
+
+```sh
+node tests/mobile-perf.mjs
+node tests/mobile-perf.mjs before.html after.html
+node tests/mobile-perf.mjs --webkit before.html after.html
+```
+
+With no file argument the test uses the current mobile build. It runs each local file offline in a fresh browser at 390 × 844, DPR 3, balanced quality, level 1. It times the start click and three restarts through the first completed battle animation callback, excluding file transfer. Each phase samples 48 callbacks, first stationary, then firing at the first tank, then turning right. Compare the same browser and device under similar load. Frame intervals include display scheduling. Callback time includes instrumentation, and WebGL `bufferSubData` counts only submitted updates. None of these measures GPU execution time directly.
+
+省略路径时测试当前手机版。每份本地文件单独启动离线浏览器，以 390 × 844、像素比 3、均衡画质进入第一关。计时从点击开始到战斗动画回调首次完成，另报三次同关重开的耗时和中位数，不含文件传输。原地观察、首炮击毁敌车、向右转炮各采样 48 帧。请在同一设备、浏览器和相近负载下对比。帧间隔受刷新调度影响，回调耗时含测量开销，`bufferSubData` 仅统计提交的更新字节和调用次数，均不能直接代表 GPU 渲染耗时。
+
+After the three samples, the test enters optical zoom, waits at least 200 ms of animation time in optical mode, then switches to white-hot twice with an optical interval in between. Each entry in `thermal` times the first white-hot callback through a synchronous one-pixel WebGL readback (`frameSyncMs`) and the same endpoint from pointer down (`pointerSyncMs`). This includes queued rendering work and readback overhead, excludes display presentation, and may be quantized by WebKit timers.
+
+三段采样后开镜，每次在光学模式下等待至少 200 毫秒的动画时间，再切入白热，两次之间切回光学。`thermal` 依次记录首次和第二次切换。终点是白热首帧回调结束后同步读回一个像素，`frameSyncMs` 从回调开始计时，`pointerSyncMs` 从按下按钮计时。结果含排队中的渲染工作与读回开销，未计入屏幕呈现，WebKit 的时钟精度可能导致数值取整。
