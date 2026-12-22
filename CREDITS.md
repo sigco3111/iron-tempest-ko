@@ -83,3 +83,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## Korean interface font
+
+Iron Ko is a renamed Hangul subset of [Noto Sans CJK KR](https://github.com/notofonts/noto-cjk), used under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).

@@ -7,7 +7,7 @@ function put(name,data){
   if(name==='hero.webp'){
     const fraction=parts.get(name).length/manifest.sizes[name]
     document.querySelector('#boot progress').value=fraction
-    if(fraction===1)document.querySelector('#boot small').textContent='正在启动菜单'
+    if(fraction===1)document.querySelector('#boot small').textContent='메뉴를 여는 중'
   }
   for(const check of pending)check()
 }
@@ -37,7 +37,7 @@ function received(names,progress){
       if(count===total||document.readyState!=='loading'){
         pending.delete(check)
         if(count===total)resolve()
-        else reject(new Error('资源不完整，请重新打开完整的手机版文件。'))
+        else reject(new Error('리소스가 누락되었습니다. 완전한 모바일판 파일을 다시 여세요.'))
       }else pending.add(check)
     }
     check()
@@ -48,7 +48,7 @@ async function wait(theme,stage,progress){
   const names=manifest.groups[theme==='audio'?'audio':theme+(stage===5?'5':'')]
   await received(names,progress)
   if(__ONLINE__&&theme!=='audio')await manifest.engine()
-  if(theme!=='audio'&&!window.ironEngine?.createView)throw new Error('三维引擎未载入')
+  if(theme!=='audio'&&!window.ironEngine?.createView)throw new Error('3D 엔진을 불러오지 못했습니다')
   if(!window.AudioContext&&!window.webkitAudioContext)return
   decoder??=new OfflineAudioContext(1,1,32000)
   await Promise.all(names.filter(n=>n.endsWith('.pcm')).map(async name=>{

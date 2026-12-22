@@ -1,3 +1,4 @@
+import {koreanFont} from './korean-font.mjs'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {extname,join} from 'node:path'
@@ -25,7 +26,8 @@ async function page(name,html){
   await emit(name+'.html',html)
   return Buffer.byteLength(html)
 }
-const index=await read('index.html')
+const font=await koreanFont()
+const index=(await read('index.html')).replace('<style>','<style>'+font)
 await page('index',process.argv.includes('--pages')?index.replace(/href="(mobile|desktop)\.html"/g,'href="$1"'):index)
 for(const edition of ['mobile','desktop']){
   const mobile=edition==='mobile'
@@ -45,20 +47,20 @@ for(const edition of ['mobile','desktop']){
     if(name==='engine'||groups.port.includes(name))first+=data.length
   }
   const script=[pack,cache,start,'startGame('+JSON.stringify({edition,files,groups})+')'].join('\n')
-  const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+  const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <!-- 游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）
      Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1114"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>钢铁雷雨 · ${mobile?'手机版':'IRON TEMPEST'}</title>
-<style>html,body{margin:0;background:#0c1114;overflow:hidden;overscroll-behavior:none}
+<title>아이언 템페스트 · ${mobile?'모바일판':'IRON TEMPEST'}</title>
+<style>${font}html,body{margin:0;background:#0c1114;overflow:hidden;overscroll-behavior:none}
 #game,#ui,#boot{position:fixed;inset:0;width:100%;height:100%;width:100dvw;height:100dvh}
-.it-corner::before{content:var(--cache-label);align-self:center;white-space:nowrap;color:#f8eddb;background:#071521a8;padding:.4em .75em;font:600 clamp(11px,1vw,15px)/1.4 system-ui;border-radius:3px}
-#boot{display:grid;place-content:center;color:#f8eddb;font:700 22px system-ui;text-align:center}
+.it-corner::before{content:var(--cache-label);align-self:center;white-space:nowrap;color:#f8eddb;background:#071521a8;padding:.4em .75em;font:600 clamp(11px,1vw,15px)/1.4 IronKo,system-ui;border-radius:3px}
+#boot{display:grid;place-content:center;color:#f8eddb;font:700 22px IronKo,system-ui;text-align:center}
 ${source('.css').replace(/<\/style/gi,'<\\/style')}</style></head>
-<body><canvas id="game"></canvas><div id="ui"></div><div id="boot">钢铁雷雨 · 正在载入封面</div>
+<body><canvas id="game"></canvas><div id="ui"></div><div id="boot">아이언 템페스트 · 시작 화면 불러오는 중</div>
 <script>${script.replace(/<\/script/gi,'<\\/script')}</script>
 <!--Poly Haven materials CC0 1.0
 ${notices.join('\n').replaceAll('-->','--&gt;')}--></body></html>`

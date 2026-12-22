@@ -4,7 +4,7 @@ async function startGame({edition,files,groups}){
   let complete=true,done=0
   function status(state){
     root.dataset.offline=state
-    const label=state==='ready'?'可离线游玩':state==='loading'?'正在缓存 · '+Math.floor(done*100/total)+'%':'本次仅在线'
+    const label=state==='ready'?'오프라인 플레이 가능':state==='loading'?'오프라인 리소스 저장 중 · '+Math.floor(done*100/total)+'%':'이번에는 온라인 플레이만 가능'
     root.style.setProperty('--cache-label',JSON.stringify(label))
   }
   const registration=(async()=>{
@@ -75,7 +75,7 @@ async function startGame({edition,files,groups}){
     complete=false
     status('unavailable')
     const boot=document.getElementById('boot')
-    if(boot)boot.textContent='载入失败，请检查网络并重新打开游戏。'
+    if(boot)boot.textContent='불러오지 못했습니다. 인터넷 연결을 확인한 뒤 게임을 다시 여세요.'
     console.error(error)
   }
 }

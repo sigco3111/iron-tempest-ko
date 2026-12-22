@@ -53,19 +53,19 @@ export function createUI(root,levels,actions) {
     const help=mobile&&!active&&!(document.fullscreenEnabled!==false&&el.requestFullscreen||
       document.webkitFullscreenEnabled!==false&&el.webkitRequestFullscreen)
     return (compact?round:button)(help?'fullscreenHelp':'fullscreen',
-      help?'全屏指南':active?'退出全屏':mobile?'进入全屏':'全屏',active?shrink:expand)
+      help?'전체 화면 이용 안내':active?'전체 화면 종료':mobile?'전체 화면으로 보기':'전체 화면',active?shrink:expand)
   }
   function fullscreenHelp() {
     if(!mobile||sub||!['home','pause'].includes(screen)) return
-    overlay('fullscreenHelp','全屏指南',`<div class="it-options">
-      <h3>用浏览器收起工具栏</h3>
-      <p>当前页面无法直接切换全屏。使用 iPhone Safari 时，打开地址栏的页面菜单，选择「隐藏工具栏」。其他浏览器可在菜单中查找全屏选项。</p>
-      <p>如果游戏有固定网址，可在 Safari 中点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」，再从主屏幕启动。</p>
-      <p>使用局域网临时分享时，关闭启动器会让扫码链接失效。</p>
+    overlay('fullscreenHelp','전체 화면 이용 안내',`<div class="it-options">
+      <h3>브라우저 도구 막대 숨기기</h3>
+      <p>이 페이지는 전체 화면으로 직접 전환할 수 없습니다. iPhone Safari에서는 주소 막대의 페이지 메뉴에서 ‘도구 막대 가리기’를 선택하세요. 다른 브라우저에서는 메뉴에 전체 화면 옵션이 있는지 확인하세요.</p>
+      <p>게임 주소가 고정되어 있다면 Safari에서 ‘공유’ → ‘홈 화면에 추가’를 누르고 ‘웹 앱으로 열기’를 켜세요. 이후 홈 화면에서 실행할 수 있습니다.</p>
+      <p>로컬 네트워크에서 임시로 공유하는 중이라면 실행기를 닫을 때 QR 코드 링크도 만료됩니다.</p>
     </div>`)
   }
   function corner() {
-    return round('mute',opts.volume?'静音':'开启声音',opts.volume?sound:silent)+fullscreenButton(true)
+    return round('mute',opts.volume?'음소거':'소리 켜기',opts.volume?sound:silent)+fullscreenButton(true)
   }
   function refreshCorner() {
     if($('.it-corner')) $('.it-corner').innerHTML=corner()
@@ -85,13 +85,13 @@ export function createUI(root,levels,actions) {
     const l=levels[index]
     view('home',`
       <div class="it-corner">${corner()}</div>
-      <div class="it-title"><h1>钢铁雷雨</h1><div class="it-en"><i></i>IRON TEMPEST<i></i></div></div>
+      <div class="it-title"><h1>아이언 템페스트</h1><div class="it-en"><i></i>IRON TEMPEST<i></i></div></div>
       <nav class="it-nav">
         <div class="it-mission"><strong>${number(index+1)}<small> / ${levels.length}</small></strong><span>${l.name}</span><em>${zones[l.theme]}</em></div>
-        ${primary('start','开始战斗')}
-        ${button('levels','选择关卡',mapIcon)}
-        ${button('settings','作战设置',settingsIcon)}
-        ${button('guide','操作指南',mobile?sightIcon:keys)}
+        ${primary('start','전투 시작')}
+        ${button('levels','임무 선택',mapIcon)}
+        ${button('settings','작전 설정',settingsIcon)}
+        ${button('guide','조작 안내',mobile?sightIcon:keys)}
       </nav>`)
   }
   function overlay(key,title,html) {
@@ -99,7 +99,7 @@ export function createUI(root,levels,actions) {
     sub=key
     const box=document.createElement('section')
     box.className='it-panel'
-    box.innerHTML=`<div class="it-inner"><header>${button('back','返回',back)}<h2>${title}</h2></header>${html}</div>`
+    box.innerHTML=`<div class="it-inner"><header>${button('back','뒤로',back)}<h2>${title}</h2></header>${html}</div>`
     panel?.remove()
     for(const el of root.children) el.inert=true
     root.append(box)
@@ -122,44 +122,46 @@ export function createUI(root,levels,actions) {
       `<button data-do="opt" data-key="${key}" data-value="${value}" aria-pressed="${current===value}">${label}</button>`).join('')}</div>`
     const line=(label,body)=>`<div class="it-row"><b>${label}</b>${body}</div>`
     const slider=(key,title,low=0,high=1)=>line(title,`<input aria-label="${title}" type="range" min="${low}" max="${high}" step="0.01" data-setting="${key}" value="${opts[key]}"><output>${Math.round(opts[key]*100)}%</output>`)
-    overlay('settings','作战设置',`<div class="it-options">
-      ${line('声场',choices('mode',[['headphones','耳机 · AirPods'],['speakers','音箱'],['night','夜间']]))}
-      ${slider('volume','总音量')}${slider('music','配乐')}${slider('sfx','战斗音效')}
-      <div class="it-audition"><select aria-label="试听战区">${Object.entries(zones).map(([key,name])=>`<option value="${key}" ${levels[selected].theme===key?'selected':''}>${name}</option>`).join('')}</select>
-      <small>左远炮 → 右近炮 → 主炮</small>${button('preview','试听空间音效',headphones,'it-preview')}</div>
-      ${slider('sensitivity','瞄准灵敏度',.3,2)}
-      ${slider('scopeSensitivity','开镜灵敏度',.3,1.5)}
-      ${mobile?line('点按瞄准',choices('tapAim',[[true,'开'],[false,'关']])):''}
-      ${line('镜头震动',choices('shake',[[true,'开'],[false,'关']]))}
-      ${line('画质',choices('quality',mobile?[['ultra','清晰'],['high','均衡'],['low','省电']]:[['ultra','极高'],['high','高'],['low','轻量']]))}
-      <p>${mobile?'画质在下次进入战场时生效。清晰模式支持摄影景深，发热或卡顿时可切换为省电。':'极高画质最多渲染 4K 像素量，适合高性能显卡。画质变更在下次载入关卡时生效。战斗中按 F 进入战地摄影，高和极高画质可调景深。'}</p>
-      ${metrics?`<p>本站按日匿名汇总访问、开局、通关、战斗时长及手机端占比。${metrics.blocked?'浏览器隐私设置已关闭统计。':'可在此关闭本机统计。'}</p>
-      ${metrics.blocked?'':line('匿名统计',choices('metrics',[[true,'开'],[false,'关']],metrics.enabled))}`:''}
+    overlay('settings','작전 설정',`<div class="it-options">
+      ${line('음향 모드',choices('mode',[['headphones','헤드폰 · AirPods'],['speakers','스피커'],['night','야간']]))}
+      ${slider('volume','전체 음량')}${slider('music','배경 음악')}${slider('sfx','전투 효과음')}
+      <div class="it-audition"><select aria-label="미리 들을 전장">${Object.entries(zones).map(([key,name])=>`<option value="${key}" ${levels[selected].theme===key?'selected':''}>${name}</option>`).join('')}</select>
+      <small>왼쪽 먼 포성 → 오른쪽 가까운 포성 → 주포</small>${button('preview','공간 음향 미리 듣기',headphones,'it-preview')}</div>
+      ${slider('sensitivity','조준 감도',.3,2)}
+      ${slider('scopeSensitivity','조준경 감도',.3,1.5)}
+      ${mobile?line('탭하여 조준',choices('tapAim',[[true,'켜기'],[false,'끄기']])):''}
+      ${line('화면 흔들림',choices('shake',[[true,'켜기'],[false,'끄기']]))}
+      ${line('그래픽 품질',choices('quality',mobile?[['ultra','선명'],['high','균형'],['low','절전']]:[['ultra','최상'],['high','높음'],['low','낮음']]))}
+      <p>${mobile?'그래픽 품질은 다음 전투부터 적용됩니다. 선명 모드에서는 사진의 피사계 심도를 조절할 수 있습니다. 기기가 뜨거워지거나 화면이 끊기면 절전 모드로 바꾸세요.':'최상은 최대 4K 해상도로 그리므로 고성능 그래픽 카드에 적합합니다. 변경 사항은 다음 임무부터 적용됩니다. 전투 중 F 키로 사진 모드를 열 수 있으며 높음과 최상에서는 피사계 심도를 조절할 수 있습니다.'}</p>
+      ${metrics?`<p>이 사이트는 방문 수, 전투 시작·완료 횟수, 전투 시간, 모바일 비율을 익명으로 일별 집계합니다.${metrics.blocked?'브라우저 개인정보 설정에 따라 집계가 꺼져 있습니다.':'여기서 이 기기의 통계 전송을 끌 수 있습니다.'}</p>
+      ${metrics.blocked?'':line('익명 통계',choices('metrics',[[true,'켜기'],[false,'끄기']],metrics.enabled))}`:''}
     </div>`)
   }
   function guide() {
     const rows=mobile?[
-      ['左摇杆','按住左下区拖动，上下进退，左右转向。滑出圆盘不停驶，松手回中'],
-      ['点按瞄准','轻点可见敌车对准一次，滑动微调，再手动开火。可在作战设置中关闭'],
-      ['滑动画面','左右转炮，上滑抬高，下滑压低。回正键对齐车头并恢复初始仰角'],
-      ['开火','点按单发，按下时确定方向。按住连射，拖动微调'],
-      ['开镜','放大观察，对准敌车查看距离和装甲'],
-      ['白热','开启热成像，再点切回光学镜'],
-      ['小地图','点按展开，再点收起'],
-      ['战地摄影','暂停后进入，单指环绕，双指推拉']
+      ['W / A / S / D','외장 키보드: 전진 / 좌회전 / 후진 / 우회전'],
+      ['왼쪽 조이스틱','왼쪽 아래를 누른 채 끄세요. 위아래는 전진·후진, 좌우는 차체 회전입니다. 원 밖으로 끌어도 계속 움직이며 손을 떼면 중립으로 돌아옵니다.'],
+      ['탭하여 조준','보이는 적 전차를 탭해 조준한 뒤, 끌어서 미세 조정하고 직접 발사하세요. 작전 설정에서 끌 수 있습니다.'],
+      ['화면 드래그','좌우로 끌어 포탑을 돌리고 위아래로 포신을 움직이세요. 조준 복귀 버튼은 포탑을 차체 정면과 초기 고도에 맞춥니다.'],
+      ['발사','탭하면 누른 순간의 방향으로 한 발 발사합니다. 누르고 있으면 연사하고 끌어서 조준을 조절합니다.'],
+      ['조준경','화면을 확대합니다. 적 전차를 조준하면 거리와 장갑이 표시됩니다.'],
+      ['백색 열상','열화상 조준경을 켭니다. 다시 탭하면 광학 조준경으로 돌아옵니다.'],
+      ['미니맵','탭하면 펼치고 다시 탭하면 접습니다.'],
+      ['전장 사진','일시정지 메뉴에서 엽니다. 한 손가락으로 회전하고 두 손가락으로 확대·축소합니다.']
     ]:[
-      ['W / S','前进 / 倒车'],['A / D','向左 / 向右转动车体'],['鼠标 / 方向键','左右转炮，上抬下压'],['Q','对齐车头并恢复初始仰角'],
-      ['左键 / 空格','开火'],['按住右键','炮手镜 · 对准敌车辨识车型与距离'],['T','切换光学 / 白热模式'],['按住 Tab','展开战术地图'],['Esc / P','暂停 / 继续'],
-      ['F','战地摄影 · 冻结战场 / 返回战斗'],['拖动 / 滚轮','摄影时环绕 / 推拉，也可用方向键和 + −'],['H','摄影时隐藏或显示工具栏'],
+      ['W / S','전진 / 후진'],['A / D','차체 좌회전 / 우회전'],['마우스 / 방향키','포탑 회전 및 포신 높이 조절'],['Q','차체 정면 및 초기 포신 각도로 복귀'],
+      ['왼쪽 클릭 / 스페이스바','발사'],['오른쪽 버튼 길게 누르기','포수 조준경으로 적 전차의 차종과 거리 확인'],['T','광학 / 백색 열상 전환'],['Tab 길게 누르기','전술 지도 펼치기'],['Esc / P','일시정지 / 계속'],
+      ['F','전장 사진 열기 / 전투 복귀'],['드래그 / 마우스 휠','사진 모드에서 회전 / 확대·축소. 방향키와 +, −도 사용 가능'],['H','사진 도구 모음 숨기기 / 표시'],
     ]
-    overlay('guide','操作指南',`<div class="it-options"><h3>守住基地，消灭所有敌军。</h3>
+    overlay('guide','조작 안내',`<div class="it-options"><h3>기지를 지키고 적 전차를 모두 격파하세요.</h3>
       ${rows.map(([key,text])=>`<div class="it-row"><kbd>${key}</kbd>${text}</div>`).join('')}
-      <p>准星固定在画面中央，对准敌车时变红。开镜后小幅移动即可细瞄，可在作战设置中单独调整开镜灵敏度。</p>
-      ${mobile?'':`<p>M1E3 炮手镜可辨识 ${Object.values(models).join('、')}。准星对准无遮挡的敌车时，右侧显示车型、距离和剩余装甲。</p><p>鼠标未锁定时，按住 Shift 将指针移回画面中间，松开后继续瞄准。</p>`}${legend()}</div>`)
+      <p>한글 입력 상태에서도 W/A/S/D는 키 위치를 기준으로 작동합니다.</p>
+      <p>화면 중앙의 조준점은 적 전차를 겨누면 붉게 변합니다. 조준경으로 확대하면 정밀하게 조준할 수 있습니다. 조준경 감도는 작전 설정에서 따로 조절하세요.</p>
+      ${mobile?'':`<p>M1E3 포수 조준경은 다음 차종을 식별합니다: ${Object.values(models).join(', ')}. 시야가 트인 적 전차를 겨누면 오른쪽에 차종, 거리, 남은 장갑이 표시됩니다.</p><p>마우스 포인터가 잠겨 있지 않다면 Shift를 누른 채 포인터를 화면 중앙으로 옮기세요. Shift를 떼면 다시 조준할 수 있습니다.</p>`}${legend()}</div>`)
   }
   function legend(compact=false) {
-    if(compact) return '<div class="it-legend"><span>我方</span><span>基地</span><span>敌军</span><span>补给</span><small>护 · 防护　修 · 修复　升 · 加速装填</small></div>'
-    return '<div class="it-legend"><span>我方战车</span><span>基地</span><span>敌军</span><span>补给</span><small>护 · 短时防护　修 · 修复战车和基地　升 · 加速装填</small><small>棕 · 砖墙　灰 · 钢墙　蓝 · 水域　绿 · 林地</small></div>'
+    if(compact) return '<div class="it-legend"><span>아군</span><span>기지</span><span>적군</span><span>보급</span><small>방 · 방호　수 · 수리　장 · 장전 가속</small></div>'
+    return '<div class="it-legend"><span>아군 전차</span><span>기지</span><span>적군</span><span>보급</span><small>방 · 임시 방호　수 · 전차와 기지 수리　장 · 장전 가속</small><small>갈색 · 벽돌벽　회색 · 강철벽　파랑 · 물　초록 · 숲</small></div>'
   }
   function change(patch) {
     opts={...opts,...patch}
@@ -205,12 +207,12 @@ export function createUI(root,levels,actions) {
   })
   const finales=levels.map((l,i)=>l.theme!==levels[i+1]?.theme?i:-1).filter(i=>i>=0)
   function selectLevels() {
-    overlay('levels','选择关卡',`<div class="it-levels">
-      <div class="it-roster"><div class="it-choices it-filters" role="group" aria-label="关卡范围">
-        <button data-do="filter" data-value="all">全部 ${levels.length}</button>
-        <button data-do="filter" data-value="final">终局 ${finales.length}</button>
+    overlay('levels','임무 선택',`<div class="it-levels">
+      <div class="it-roster"><div class="it-choices it-filters" role="group" aria-label="임무 필터">
+        <button data-do="filter" data-value="all">전체 ${levels.length}</button>
+        <button data-do="filter" data-value="final">최종전 ${finales.length}</button>
       </div><div class="it-list"></div></div>
-      <div class="it-select"><div class="it-summary" aria-live="polite"></div><canvas width="504" height="504"></canvas>${primary('deploy','开始战斗')}</div>
+      <div class="it-select"><div class="it-summary" aria-live="polite"></div><canvas width="504" height="504"></canvas>${primary('deploy','전투 시작')}</div>
       </div>`)
     listLevels(false,selected)
   }
@@ -222,7 +224,7 @@ export function createUI(root,levels,actions) {
       if(finalOnly&&!finales.includes(i))return
       if(!finalOnly&&(!i||levels[i-1].theme!==l.theme))list+=`<h3>${zones[l.theme]}</h3>`
       const label=finalOnly?`<span>${finaleNames[l.theme]}</span><small>${l.name}</small>`:l.name
-      list+=`<button data-do="choose" data-value="${i}"><b>${number(i+1)}</b>${label}${cleared.includes(i)?'<em>已通过 '+check+'</em>':''}</button>`
+      list+=`<button data-do="choose" data-value="${i}"><b>${number(i+1)}</b>${label}${cleared.includes(i)?'<em>완료 '+check+'</em>':''}</button>`
     })
     $('.it-list').innerHTML=list
     previewLevel(finalOnly?finales.find(i=>levels[i].theme===levels[index].theme):index)
@@ -232,23 +234,23 @@ export function createUI(root,levels,actions) {
     focus=i
     const l=levels[i]
     for(const b of root.querySelectorAll('.it-list button')) b.setAttribute('aria-pressed',+b.dataset.value===i)
-    $('.it-summary').innerHTML=`<b>${number(i+1)} · ${l.name}</b><span>敌军 ${l.total} 辆</span>`
+    $('.it-summary').innerHTML=`<b>${number(i+1)} · ${l.name}</b><span>적군 ${l.total} 대</span>`
     drawMap($('.it-select canvas'),l.grid)
   }
   function photo(camera,quality,time) {
     const lens=(prop,name,max,step)=>`<label>${name}<input type="range" data-lens="${prop}" min="0" max="${max}" step="${step}" value="${camera[prop]}"><output></output></label>`
-    view('photo',`<section class="it-photo" aria-label="战地摄影">
-      <header><strong>战地摄影</strong><time>${number(Math.floor(time/60))}:${number(Math.floor(time%60))}</time><span>${mobile?'单指环绕　双指推拉':'拖动环绕　滚轮推拉　H 隐藏'}</span></header>
+    view('photo',`<section class="it-photo" aria-label="전장 사진">
+      <header><strong>전장 사진</strong><time>${number(Math.floor(time/60))}:${number(Math.floor(time%60))}</time><span>${mobile?'한 손가락 회전 · 두 손가락 확대/축소':'드래그: 회전 · 휠: 확대/축소 · H: 숨기기'}</span></header>
       <div class="it-film"><output class="it-orbit"></output>
-        ${(mobile?quality!=='ultra':quality==='low')?'':lens('focus','对焦距离',50,.5)+lens('aperture','景深强度',1,.01)}
-        ${button('savePhoto','保存 PNG')}${button('leavePhoto',mobile?'返回战斗':'F　返回战斗')}
+        ${(mobile?quality!=='ultra':quality==='low')?'':lens('focus','초점 거리',50,.5)+lens('aperture','심도 효과',1,.01)}
+        ${button('savePhoto','PNG 저장')}${button('leavePhoto',mobile?'전투 복귀':'F　전투 복귀')}
       </div></section>`)
   }
   function photoReadout(camera) {
     $('.it-orbit').textContent=camera.distance.toFixed(1)+' m　'+String((Math.round(camera.yaw*360/tau)%360+360)%360).padStart(3,'0')+'°'
     const focus=$('[data-lens=focus]')
     if(focus) {
-      focus.nextElementSibling.textContent=camera.focus?camera.focus.toFixed(1)+' m':'车体'
+      focus.nextElementSibling.textContent=camera.focus?camera.focus.toFixed(1)+' m':'차체'
       $('[data-lens=aperture]').nextElementSibling.textContent=Math.round(camera.aperture*100)+'%'
     }
   }
@@ -257,17 +259,17 @@ export function createUI(root,levels,actions) {
     bar.hidden=!bar.hidden
   }
   function photoError() {
-    if(screen==='photo') $('[data-do=savePhoto] span').textContent='保存失败，重试'
+    if(screen==='photo') $('[data-do=savePhoto] span').textContent='저장 실패, 다시 시도'
   }
   function recovering() {
-    view('recovering',`<div class="it-interlude"><h2>战斗已暂停</h2>
-      <p>正在等待图形服务恢复，当前战局已保留。</p>${button('home','返回主菜单',back)}</div>`)
+    view('recovering',`<div class="it-interlude"><h2>전투 일시정지</h2>
+      <p>그래픽이 복구되기를 기다리는 중입니다. 현재 전투 상태는 유지됩니다.</p>${button('home','메인 메뉴',back)}</div>`)
   }
   function pause() {
     view('pause',`<div class="it-interlude">
-      <small>${number(selected+1)} · ${levels[selected].name}</small><h2>战斗暂停</h2>
-      ${primary('resume','继续战斗')}${mobile?button('enterPhoto','战地摄影',sightIcon):''}${button('restart','重新开始',retry)}
-      ${button('settings','作战设置',settingsIcon)}${button('guide','操作指南',mobile?sightIcon:keys)}${button('home','返回主菜单',back)}${mobile?fullscreenButton(false):''}
+      <small>${number(selected+1)} · ${levels[selected].name}</small><h2>전투 일시정지</h2>
+      ${primary('resume','전투 계속')}${mobile?button('enterPhoto','전장 사진',sightIcon):''}${button('restart','다시 시작',retry)}
+      ${button('settings','작전 설정',settingsIcon)}${button('guide','조작 안내',mobile?sightIcon:keys)}${button('home','메인 메뉴',back)}${mobile?fullscreenButton(false):''}
     </div>`)
   }
   function result(win,s) {
@@ -276,12 +278,12 @@ export function createUI(root,levels,actions) {
     const complete=cleared.length===levels.length
     view('result',`<div class="it-interlude">
       <small>${number(selected+1)} · ${levels[selected].name}</small>
-      <h2>${win?(complete?'全线通关':'战斗胜利'):'战斗失利'}</h2>
-      <p>${win?'区域肃清':s.base.hp<=0?'基地已被摧毁':'战车已被击毁'}　击毁 ${s.kills} / ${s.total}　${Math.floor(s.time/60)}:${number(Math.floor(s.time%60))}<span hidden><br>正在等待图形服务恢复…</span></p>
-      ${win?primary(last||complete?'home':'next',last||complete?'返回主菜单':'下一关'):primary('restart','重新开始')}
-      ${win?button('restart','再次挑战',retry):''}
-      ${button('settings','作战设置',settingsIcon)}
-      ${!win||(!last&&!complete)?button('home','返回主菜单',back):''}
+      <h2>${win?(complete?'모든 임무 완료':'전투 승리'):'전투 패배'}</h2>
+      <p>${win?'전장의 적을 모두 격파했습니다.':s.base.hp<=0?'기지가 파괴되었습니다.':'전차가 파괴되었습니다.'}　격파 ${s.kills} / ${s.total}　${Math.floor(s.time/60)}:${number(Math.floor(s.time%60))}<span hidden><br>그래픽 복구 대기 중…</span></p>
+      ${win?primary(last||complete?'home':'next',last||complete?'메인 메뉴':'다음 임무'):primary('restart','다시 시작')}
+      ${win?button('restart','다시 도전',retry):''}
+      ${button('settings','작전 설정',settingsIcon)}
+      ${!win||(!last&&!complete)?button('home','메인 메뉴',back):''}
     </div>`)
   }
   function resultWaiting(waiting) {
@@ -293,11 +295,11 @@ export function createUI(root,levels,actions) {
     if(mobile) {
       view('loading','')
       const level=levels[index]
-      briefing(root,level.name,`${zones[level.theme]}　${number(index+1)} / ${levels.length}　敌军 ${level.total} 辆`,button('home','返回主菜单',back))
+      briefing(root,level.name,`${zones[level.theme]}　${number(index+1)} / ${levels.length}　적군 ${level.total} 대`,button('home','메인 메뉴',back))
       return
     }
     view('loading',`<div class="it-interlude"><small>${zones[levels[index].theme]}</small>
-      <h2>${levels[index].name}</h2><p>正在载入战场…</p></div>`)
+      <h2>${levels[index].name}</h2><p>전장 불러오는 중…</p></div>`)
   }
   function progress(fraction,label) {
     if(screen!=='loading') return
@@ -309,10 +311,10 @@ export function createUI(root,levels,actions) {
     const b=$('.it-preview')
     if(!b) return
     b.disabled=busy
-    b.querySelector('span').textContent=busy?'载入音效中…':error||'试听空间音效'
+    b.querySelector('span').textContent=busy?'효과음 불러오는 중…':error||'공간 음향 미리 듣기'
   }
   function error(text) {
-    view('error','<div class="it-interlude"><h2>无法进入战场</h2><p></p>'+button('home','返回主菜单',back)+'</div>')
+    view('error','<div class="it-interlude"><h2>전투를 시작할 수 없습니다</h2><p></p>'+button('home','메인 메뉴',back)+'</div>')
     $('.it-interlude p').textContent=text
   }
   let lastMap=0, lastText=0, pulses=[]
@@ -333,18 +335,18 @@ export function createUI(root,levels,actions) {
     hitUntil=flashUntil=msgUntil=lastMap=lastText=0
     view('battle',`<canvas class="it-sight"></canvas>
       <div class="it-optics" hidden>
-        <div class="it-channel"><b>M1E3</b><strong></strong>${mobile?'':'<small>[T] 切换</small>'}</div>
+        <div class="it-channel"><b>M1E3</b><strong></strong>${mobile?'':'<small>[T] 전환</small>'}</div>
         <div class="it-ranging" hidden><b></b><strong></strong><small></small><i></i></div>
       </div>
-      <div class="it-wave"></div><div class="it-pause">${round('pause','暂停',pauseIcon)}</div>
-      <div class="it-danger">敌车逼近基地</div><div class="it-msg"></div>
+      <div class="it-wave"></div><div class="it-pause">${round('pause','일시정지',pauseIcon)}</div>
+      <div class="it-danger">적 전차가 기지에 접근 중</div><div class="it-msg"></div>
       <div class="it-armor"><div class="it-speed"><b>M1E3</b><span></span><small></small></div>
-        <div class="it-life">车体<meter min="0" max="1"></meter><b></b></div>
-        <div class="it-life">基地<meter min="0" max="1"></meter><b></b></div>
-        <div class="it-load">主炮<i></i><b></b></div>
+        <div class="it-life">차체<meter min="0" max="1"></meter><b></b></div>
+        <div class="it-life">기지<meter min="0" max="1"></meter><b></b></div>
+        <div class="it-load">주포<i></i><b></b></div>
         <div class="it-shield">${shield}<span></span></div>
       </div>
-      <div class="it-map" ${mobile?'data-touch="map" role="button" aria-label="战术地图"':''}><canvas width="504" height="504"></canvas>${legend(mobile)}${mobile?'':'<small><b>N　北</b>TAB　战术地图</small>'}</div>${mobile?controls:''}`)
+      <div class="it-map" ${mobile?'data-touch="map" role="button" aria-label="전술 지도"':''}><canvas width="504" height="504"></canvas>${legend(mobile)}${mobile?'':'<small><b>N　북</b>TAB　전술 지도</small>'}</div>${mobile?controls:''}`)
     hudCanvas=$('.it-sight')
     mapCanvas=$('.it-map canvas')
     if(mobile) touchKeys={zoom:$('[data-touch=zoom]'),thermal:$('[data-touch=thermal]'),map:mapCanvas.parentElement}
@@ -354,13 +356,13 @@ export function createUI(root,levels,actions) {
     let text=''
     if(mobile&&e.type==='block') mapState=null
     if(e.type==='shot') pulses.push({x:e.x,z:e.z,own:e.player,at:now})
-    if(e.type==='damage'&&e.target==='base') text='基地受损'
+    if(e.type==='damage'&&e.target==='base') text='기지 피해'
     if(e.type==='damage' && e.target==='player') { flashUntil=now+650;damageYaw=e.yaw }
     if(e.type==='impact' && e.player && e.kind==='tank') hitUntil=now+190
-    if(e.type==='kill') { text='敌车击毁'; hitUntil=now+330 }
+    if(e.type==='kill') { text='적 전차 격파'; hitUntil=now+330 }
     if(e.type==='pickup'||e.type==='optic') text=e.label
-    if(e.type==='wave') text=`第 ${e.wave} 波敌军进入战区`
-    if(e.type==='warning') text='敌军增援即将抵达'
+    if(e.type==='wave') text=`${e.wave}차 적군이 전장에 진입합니다`
+    if(e.type==='warning') text='적 증원이 곧 도착합니다'
     if(text) { message=text; msgUntil=now+1650 }
   }
   function hud(s,{zoom,map,aim,thermal,target,fov}) {
@@ -432,7 +434,7 @@ export function createUI(root,levels,actions) {
     set(optics,'hidden',!zoom||!!map)
     if(zoom&&!map) {
       const channel=$('.it-channel strong')
-      const mode=thermal?'白热':'光学'
+      const mode=thermal?'백색 열상':'광학'
       if(channel.textContent!==mode) channel.textContent=mode
       const readout=$('.it-ranging')
       set(readout,'hidden',!target)
@@ -440,7 +442,7 @@ export function createUI(root,levels,actions) {
         const distance=Math.round(target.distance)+' m'
         if(readout.children[0].textContent!==models[target.type]) readout.children[0].textContent=models[target.type]
         if(readout.children[1].textContent!==distance) readout.children[1].textContent=distance
-        const armor='装甲 '+target.hp+' / '+target.maxHp
+        const armor='장갑 '+target.hp+' / '+target.maxHp
         if(readout.children[2].textContent!==armor) {
           readout.children[2].textContent=armor
           readout.style.setProperty('--armor',clamp(target.hp/target.maxHp)*100+'%')
@@ -449,17 +451,17 @@ export function createUI(root,levels,actions) {
     }
     if(now-lastText<65 && lastText) return
     lastText=now
-    set($('.it-wave'),'textContent',mobile?`第 ${s.wave}/${s.waves} 波　剩 ${Math.max(0,s.total-s.kills)} 辆`:`第 ${s.wave}/${s.waves} 波　场上 ${s.enemies.length}　剩余 ${Math.max(0,s.total-s.kills)} 辆`)
+    set($('.it-wave'),'textContent',mobile?`공세 ${s.wave}/${s.waves}　잔여 ${Math.max(0,s.total-s.kills)} 대`:`공세 ${s.wave}/${s.waves}　교전 중 ${s.enemies.length}　잔여 ${Math.max(0,s.total-s.kills)} 대`)
     const relative=Math.round(Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw))*180/Math.PI)
-    const bearing=(relative>0?'右':relative<0?'左':'')+Math.abs(relative)+'°'
-    if(mobile) set($('[data-touch=center] small'),'textContent',relative?bearing:'正前')
-    else $('.it-speed small').textContent='车体 '+bearing
-    set($('.it-speed span'),'textContent',`${Math.round(p.speed*3.6)} km/h${p.rank?'  ·  强化 '+p.rank:''}`)
+    const bearing=(relative>0?'우 ':relative<0?'좌 ':'')+Math.abs(relative)+'°'
+    if(mobile) set($('[data-touch=center] small'),'textContent',relative?bearing:'정면')
+    else $('.it-speed small').textContent='차체 '+bearing
+    set($('.it-speed span'),'textContent',`${Math.round(p.speed*3.6)} km/h${p.rank?'  ·  강화 '+p.rank:''}`)
     const load=$('.it-load')
     css(load,'--loaded',clamp(1-p.reload/p.reloadTime)*100+'%')
-    set(load.querySelector('b'),'textContent',p.reload>0?(Math.ceil(p.reload*10)/10).toFixed(1)+' s':'就绪')
+    set(load.querySelector('b'),'textContent',p.reload>0?(Math.ceil(p.reload*10)/10).toFixed(1)+' s':'준비')
     set($('.it-shield'),'hidden',!(p.shield>0))
-    set($('.it-shield span'),'textContent','护盾 '+Math.ceil(p.shield)+'s')
+    set($('.it-shield span'),'textContent','방어막 '+Math.ceil(p.shield)+'s')
     root.querySelectorAll('.it-life').forEach((row,i)=>{
       const v=i?s.base:p
       css(row,'--step',100/v.maxHp+'%')
@@ -473,8 +475,8 @@ export function createUI(root,levels,actions) {
   return {fullscreenHelp,resetTouch,progress,previewLoading,menu,playing,photo,photoReadout,togglePhoto,photoError,recovering,pause,result,resultWaiting,hud,event,loading,error,onEscape}
 }
 
-const finaleNames={port:'港口雷暴',city:'城区夜火',dunes:'沙暴',snow:'极光',forest:'落日',foundry:'钢水',tunnel:'应急灯'}
-const zones={port:'雨中港口',city:'城区',dunes:'沙漠',snow:'雪谷',forest:'树林',foundry:'钢厂',tunnel:'半地下拱廊'}
+const finaleNames={port:'항구의 뇌우',city:'도심의 밤불',dunes:'모래폭풍',snow:'오로라',forest:'노을',foundry:'용강',tunnel:'비상등'}
+const zones={port:'빗속의 항구',city:'도심',dunes:'사막',snow:'눈 덮인 계곡',forest:'숲',foundry:'제철소',tunnel:'반지하 회랑'}
 const colors={S:'#86939a',B:'#bc8765',W:'#246798',F:'#376455',H:'#ffa947'}
 function drawTerrain(canvas,grid,s) {
   const c=canvas.getContext('2d'),n=canvas.width/21
@@ -530,9 +532,9 @@ function drawMap(canvas,grid,s,pulses,now,halfAngle,terrain,yaw) {
     c.fillStyle='#8cff9e'
     c.fillRect(pos(p.x)-.46,pos(p.z)-.46,.92,.92)
     c.fillStyle='#061911'
-    c.font='bold .78px sans-serif'
+    c.font='bold .84px IronKo, sans-serif'
     c.textAlign='center'
-    c.fillText(({shield:'护',repair:'修',upgrade:'升'})[p.kind],pos(p.x),pos(p.z)+.29)
+    c.fillText(({shield:'방',repair:'수',upgrade:'장'})[p.kind],pos(p.x),pos(p.z)+.29)
   }
   for(const p of s.shells) {
     c.fillStyle=p.player?'#fff':'#ff9a76'

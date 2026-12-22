@@ -7,11 +7,12 @@ import {LEVELS} from './levels.js'
 import {stageOf} from './conditions.js'
 import {photoGestures,mobileFullscreen} from './mobile-runtime.js'
 import {createMetrics} from './metrics.js'
+import {gameKey,isDriveKey,driveAxis} from './keyboard.js'
 
 const mobile=typeof __MOBILE__!=='undefined'&&__MOBILE__
 const packed=mobile||(typeof __ONLINE__!=='undefined'&&__ONLINE__)
 const ticksPerSecond=60
-const metrics=typeof __ONLINE__!=='undefined'&&__ONLINE__?createMetrics(ticksPerSecond):null
+const metrics=typeof __ONLINE__!=='undefined'&&__ONLINE__&&!(typeof __NO_METRICS__!=='undefined'&&__NO_METRICS__)?createMetrics(ticksPerSecond):null
 const canvas=document.querySelector('#game'),root=document.querySelector('#ui')
 const storage=mobile?'iron-tempest.mobile.v1':'iron-tempest.v1'
 const defaults={mode:'headphones',volume:.8,music:.6,sfx:.9,quality:'high',sensitivity:1,scopeSensitivity:mobile?.75:1,shake:true}
@@ -170,7 +171,7 @@ async function preview(theme='port'){
     }catch(error){
       if(id===previewId){
         stopPreview()
-        ui.previewLoading(false,'音效不完整，请重新载入')
+        ui.previewLoading(false,'효과음을 불러오지 못했습니다. 다시 불러오세요.')
         console.error(error)
       }
       return
@@ -231,7 +232,7 @@ function fail(error,message){
   audio=null
   if(packed)window.ironPack.cancelUnlock?.()
   if(mobile)view?.clear()
-  ui.error(message||'无法加载三维场景，请检查浏览器的 WebGL 2 与硬件加速设置。')
+  ui.error(message||'3D 화면을 불러오지 못했습니다. 브라우저의 WebGL 2와 하드웨어 가속 설정을 확인하세요.')
 }
 function contextLost(event){
   event.preventDefault()
@@ -251,7 +252,7 @@ function contextLost(event){
     audio=null
     if(packed)window.ironPack.cancelUnlock?.()
     view.clear()
-    ui.error('图形服务中断，请在恢复后返回主菜单重新进入战场。')
+    ui.error('그래픽 연결이 끊겼습니다. 복구 후 메인 메뉴에서 전투를 다시 시작하세요.')
   }
 }
 function contextRestored(){
@@ -267,7 +268,7 @@ const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>mobile?setTimeout
 async function start(i,retry=false){
   if(!validIndex(i)||state==='loading')return
   if(graphicsLost){
-    if(state!=='result')ui.error('正在等待图形服务恢复，请稍后重试。')
+    if(state!=='result')ui.error('그래픽 복구를 기다리는 중입니다. 잠시 뒤 다시 시도하세요.')
     return
   }
   const reuse=mobile&&retry&&(state==='paused'||state==='result')&&sim.level===LEVELS[i]&&quality===options.quality
@@ -289,18 +290,18 @@ async function start(i,retry=false){
       if(mobile)toggleScreen(true)
     }
     if(packed&&!reuse){
-      progress(0,'准备战区资源')
+      progress(0,'전장 리소스 준비')
       await Promise.all([paint(),view?.clear()])
       if(id!==loadId)return
       const level=LEVELS[i]
       try{
-        await window.ironPack.wait(level.theme,stageOf(level.seed),f=>progress(.35*f,'准备战区资源'))
+        await window.ironPack.wait(level.theme,stageOf(level.seed),f=>progress(.35*f,'전장 리소스 준비'))
       }catch(error){
-        if(id===loadId)fail(error,'战区资源不完整或无法解码，请重新载入游戏。')
+        if(id===loadId)fail(error,'전장 리소스가 누락되었거나 읽을 수 없습니다. 게임을 다시 여세요.')
         return
       }
       if(id!==loadId)return
-      progress(.35,'启动引擎与音效')
+      progress(.35,'엔진과 효과음 시작')
       await paint()
       if(id!==loadId)return
     }
@@ -314,7 +315,7 @@ async function start(i,retry=false){
     audio.scene(sim.level.theme,{grid:sim.grid,blocks:sim.blocks,seed:sim.level.seed})
     audio.unlock()
     if(!reuse){
-      if(mobile)progress(.42,'组装装甲与火控')
+      if(mobile)progress(.42,'장갑과 사격통제 조립')
       await paint()
       if(id!==loadId)return
       if(view)view.clear()
@@ -328,34 +329,34 @@ async function start(i,retry=false){
     quality=options.quality
     if(reuse)view.restart(sim)
     else if(mobile){
-      progress(.52,'构建战场')
+      progress(.52,'전장 구성')
       await paint()
       if(id!==loadId)return
-      await view.load(sim,quality,f=>progress(.65+.21*f,'解码战区纹理'))
+      await view.load(sim,quality,f=>progress(.65+.21*f,'전장 텍스처 읽기'))
       if(id!==loadId)return
-      progress(.87,'编译战区着色器')
+      progress(.87,'전장 셰이더 컴파일')
       await paint()
       if(id!==loadId)return
       await view.compile(sim,false)
       if(id!==loadId)return
-      progress(.9,'编译驾驶舱着色器')
+      progress(.9,'조종석 셰이더 컴파일')
       await paint()
       if(id!==loadId)return
       await view.compile(sim,true)
       if(id!==loadId)return
-      progress(.93,'预热驾驶舱')
+      progress(.93,'조종석 렌더링 준비')
       await paint()
       if(id!==loadId)return
       view.warmup(sim)
-      progress(.94,'预热热成像')
+      progress(.94,'열화상 조준경 준비')
       await paint()
       if(id!==loadId)return
       view.warmSensor(sim)
-      progress(.95,'绘制首帧')
+      progress(.95,'첫 화면 그리기')
       await paint()
       if(id!==loadId)return
       view.frame(sim,0)
-      progress(1,'战场就绪')
+      progress(1,'전장 준비 완료')
       await paint()
     }else await view.load(sim,quality)
     if(id!==loadId)return
@@ -512,9 +513,12 @@ window.addEventListener('pagehide',e=>{
 })
 const controls=['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyT','Space','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight']
 window.addEventListener('keydown',e=>{
-  if(e.code==='Escape'||e.code==='KeyP'){
+  const code=gameKey(e)
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return
+  if(e.isComposing&&!(state==='playing'&&isDriveKey(code)))return
+  if(code==='Escape'||code==='KeyP'){
     if(e.repeat)return
-    if(e.code==='Escape'){
+    if(code==='Escape'){
       if(performance.now()-escapeAt<220)return
       if(mobile&&state==='loading'){home();return}
       stopPreview()
@@ -524,32 +528,32 @@ window.addEventListener('keydown',e=>{
     else if(state==='paused')resume()
     return
   }
-  if(e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.code==='KeyF'&&!e.repeat&&!document.hidden&&document.hasFocus()){
+  if(code==='KeyF'&&!e.repeat&&!document.hidden&&document.hasFocus()){
     if(state==='playing')enterPhoto()
     else if(state==='photo')leavePhoto()
     return
   }
   if(state==='photo'){
-    if(e.code==='KeyH'&&!e.repeat)ui.togglePhoto()
-    if(e.target.tagName==='INPUT'||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Equal','Minus','NumpadAdd','NumpadSubtract'].includes(e.code))return
+    if(code==='KeyH'&&!e.repeat)ui.togglePhoto()
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Equal','Minus','NumpadAdd','NumpadSubtract'].includes(code))return
     e.preventDefault()
-    if(!e.repeat)keys.add(e.code)
+    if(!e.repeat)keys.add(code)
     return
   }
-  if(state!=='playing'||!controls.includes(e.code))return
+  if(state!=='playing'||!controls.includes(code))return
   e.preventDefault()
-  if(e.repeat&&!held(e.code))return
+  // Reject a stale repeat after losing focus or changing game screens.
+  if(e.repeat&&!held(code))return
   activeInput=true
-  if(e.code==='KeyQ')touch.center()
-  if(e.code==='KeyT'&&!e.repeat){
+  if(code==='KeyQ')touch.center()
+  if(code==='KeyT'&&!e.repeat){
     thermal=!thermal
-    if(!zoom)ui.event({type:'optic',label:thermal?'热成像已就绪 · 按住右键开镜':'已切换光学镜'})
+    if(!zoom)ui.event({type:'optic',label:thermal?'열화상 준비 · 오른쪽 버튼을 눌러 조준경 사용':'광학 조준경으로 전환했습니다'})
   }
-  if(e.code==='Space'&&!e.repeat)tapFire()
-  keys.add(e.code)
+  if(code==='Space'&&!e.repeat)tapFire()
+  keys.add(code)
 })
-window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('keyup',e=>keys.delete(gameKey(e)))
 canvas.addEventListener('contextmenu',e=>e.preventDefault())
 if(!mobile){
 canvas.addEventListener('pointerdown',e=>{
@@ -595,7 +599,7 @@ window.addEventListener('mousemove',e=>{
   moveSight(dx,dy,MOUSE_GAIN*zoomScale(view.fov))
 })
 }
-const turn=()=>mobile?steering:Number(held('KeyD'))-Number(held('KeyA'))
+const turn=()=>driveAxis(held,'KeyD','KeyA',mobile?steering:0)
 function resetClock(){
   followYaw=0
   elapsed=0
@@ -618,7 +622,7 @@ function render(dt){
   }
   const heading=headingAt(t)
   view.frame(sim,dt,{x,z,aim:heading,pitch,zoom,thermal:zoom&&thermal,shake:options.shake,activeInput})
-  ui.hud(sim,{zoom,fov:view.fov,thermal:zoom&&thermal,target:sim.target(heading,pitch,x,z),map:mobile?mapOpen:held('Tab'),aim:heading})
+  ui.hud(sim,{zoom,fov:view.fov,thermal:zoom&&thermal,target:sim.target(heading,pitch,x,z),map:(mobile&&mapOpen)||held('Tab'),aim:heading})
 }
 const tick=1/ticksPerSecond
 function frame(now){
@@ -640,11 +644,11 @@ function frame(now){
       previousX=sim.player.x
       previousZ=sim.player.z
       const yaw=sim.player.yaw
-      sim.step(tick,{move:mobile?throttle:held('KeyW')-held('KeyS'),turn:turn(),aim,pitch,
+      sim.step(tick,{move:driveAxis(held,'KeyW','KeyS',mobile?throttle:0),turn:turn(),aim,pitch,
         fire:tap||trigger||held('Space'),shotOrigin:tap?shotOrigin:undefined})
       metrics?.tick()
       followYaw=0
-      if(mobile&&steering&&!zoom&&!aiming&&!independentAim){
+      if(mobile&&steering&&!held('KeyA')&&!held('KeyD')&&!zoom&&!aiming&&!independentAim){
         const delta=sim.player.yaw-yaw
         followYaw=Math.atan2(Math.sin(delta),Math.cos(delta))
         aim+=followYaw

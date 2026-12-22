@@ -1,6 +1,6 @@
 # Iron Tempest · 钢铁雷雨
 
-**[简体中文](README.md)** · First-person tank defense for one player. **The game interface is in Simplified Chinese.**
+**[简体中文](README.zh-CN.md)** · First-person tank defense for one player. **The game interface is in Simplified Chinese.**
 
 **[Play at tank.willyang.me](https://tank.willyang.me/)** · [Show QR code](media/play-qr.png) · [Cloudflare mirror](https://iron-tempest.pages.dev/) · [GitHub mirror](https://williamyangcn.github.io/iron-tempest/)
 

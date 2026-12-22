@@ -24,7 +24,7 @@ async function multiTouch(page,tap){
     const r=document.querySelector(selector).getBoundingClientRect()
     return {id,x:r.left+r.width/2,y:r.top+r.height/2}
   },{selector,id})
-  const ready=()=>document.querySelector('.it-load b')?.textContent==='就绪'
+  const ready=()=>document.querySelector('.it-load b')?.textContent==='준비'
   await page.waitForFunction(ready)
   const stick=await center('[data-touch=stick]',1),fire=await center('[data-touch=fire]',2)
   const hud=()=>({
@@ -34,26 +34,26 @@ async function multiTouch(page,tap){
   })
   const before=await page.evaluate(hud)
   assert.equal(before.speed,0)
-  assert.equal(before.bearing,'正前')
+  assert.equal(before.bearing,'정면')
   await send('touchStart',stick,fire)
   await send('touchMove',stick,{...fire,x:fire.x-3})
   await page.waitForFunction(()=>parseFloat(document.querySelector('.it-load b').textContent)>0)
-  assert.equal((await page.evaluate(hud)).bearing,'正前')
+  assert.equal((await page.evaluate(hud)).bearing,'정면')
   // Only the first 4 px of the entire fire gesture are ignored.
   await send('touchMove',stick,{...fire,x:fire.x-45})
-  await page.waitForFunction(()=>document.querySelector('[data-touch=center] small').textContent==='右7°')
+  await page.waitForFunction(()=>document.querySelector('[data-touch=center] small').textContent==='우 7°')
   await send('touchMove',{...stick,y:stick.y-52},{...fire,x:fire.x-90})
   await page.waitForFunction(()=>parseInt(document.querySelector('.it-speed span').textContent,10)>0&&
-    document.querySelector('[data-touch=center] small').textContent!=='正前'&&
+    document.querySelector('[data-touch=center] small').textContent!=='정면'&&
     parseFloat(document.querySelector('.it-load b').textContent)>0)
   const moving=await page.evaluate(hud)
-  assert.equal(moving.bearing,'右15°')
+  assert.equal(moving.bearing,'우 15°')
   await send('touchCancel')
   // A stuck trigger fires again in the very simulation step that clears reload.
   await page.waitForFunction(ready)
   await page.waitForFunction(()=>parseInt(document.querySelector('.it-speed span').textContent,10)===0)
   const stopped=await page.evaluate(hud)
-  assert.equal(stopped.gun,'就绪')
+  assert.equal(stopped.gun,'준비')
   assert.equal(stopped.bearing,moving.bearing)
   assert.equal(await page.locator('[data-touch].held').count(),0)
   console.log('two fingers and cancel',moving,stopped)
@@ -68,12 +68,12 @@ async function multiTouch(page,tap){
     touching=true
     // Free aiming responds immediately, including movements below 4 px.
     await send('touchMove',{...aim,x:aim.x-3})
-    await page.waitForFunction(()=>document.querySelector('[data-touch=center] small').textContent==='右16°')
+    await page.waitForFunction(()=>document.querySelector('[data-touch=center] small').textContent==='우 16°')
     await page.mouse.move(stick.x+52,stick.y)
     await send('touchMove',{...aim,x:aim.x+90,y:aim.y-40})
     const waitBearing=degrees=>page.waitForFunction(min=>{
       const text=document.querySelector('[data-touch=center] small').textContent
-      return Number(text.match(/^右(\d+)°$/)?.[1])>=min
+      return Number(text.match(/^우 (\d+)°$/)?.[1])>=min
     },degrees,{timeout:3000})
     await waitBearing(20)
     await send('touchEnd')
@@ -182,7 +182,7 @@ try{
   }
   await touch('.it-range i')
   await touch('.it-training button')
-  assert.match(await page.evaluate(()=>document.querySelector('.it-tip').textContent),/^命中/)
+  assert.match(await page.evaluate(()=>document.querySelector('.it-tip').textContent),/^명중/)
   assert.equal(await page.evaluate(()=>document.readyState),'loading')
   console.log('guide, 35 levels and range hit before engine',menu)
   await page.evaluate(()=>{
@@ -193,7 +193,7 @@ try{
   await page.waitForFunction(()=>window.ready&&window.ctx?.state==='running'&&document.querySelector('#ui[data-view=battle]'))
   const progress=await page.evaluate(()=>samples)
   assert(progress[0]===0&&progress.at(-1)===1&&progress.some(p=>p>0&&p<1))
-  await page.waitForFunction(()=>document.querySelector('.it-wave')?.textContent.includes('剩 5 辆'))
+  await page.waitForFunction(()=>document.querySelector('.it-wave')?.textContent.includes('잔여 5 대'))
   if(!useWebKit){
     const cdp=await page.context().newCDPSession(page)
     const drag=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
@@ -202,13 +202,13 @@ try{
     await drag('touchMove',{x:275,y:422})
     await drag('touchEnd')
     const bearing=page.locator('[data-touch=center] small')
-    await bearing.filter({hasText:'左8°'}).waitFor()
+    await bearing.filter({hasText:'좌 8°'}).waitFor()
     await page.touchscreen.tap(114,430)
-    await bearing.filter({hasText:'正前'}).waitFor()
+    await bearing.filter({hasText:'정면'}).waitFor()
     await touch('[data-touch=zoom]')
     const range=page.locator('.it-ranging')
     await range.waitFor()
-    assert.equal(await page.locator('.it-load b').textContent(),'就绪')
+    assert.equal(await page.locator('.it-load b').textContent(),'준비')
     console.log('tap reacquired visible tank without firing')
     await drag('touchStart',{x:195,y:422})
     await drag('touchMove',{x:195,y:220})
@@ -220,7 +220,7 @@ try{
     await cdp.detach()
   }
   await touch('[data-touch=fire]')
-  await page.waitForFunction(()=>document.querySelector('.it-wave')?.textContent.includes('剩 4 辆'))
+  await page.waitForFunction(()=>document.querySelector('.it-wave')?.textContent.includes('잔여 4 대'))
   assert.equal(await page.evaluate(()=>document.readyState),'loading')
   console.log('live battle and first kill before score',battle)
   response.end(html.subarray(battle))
@@ -256,7 +256,7 @@ try{
     await tap('resume')
     await page.waitForSelector('#ui[data-view=battle]')
     await touch('[data-touch=thermal]')
-    await page.waitForFunction(()=>document.querySelector('.it-channel strong')?.textContent==='白热')
+    await page.waitForFunction(()=>document.querySelector('.it-channel strong')?.textContent==='백색 열상')
     // Read after the game draws the next frame, before presentation clears the back buffer.
     const {lost,error,range}=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
       const gl=document.querySelector('#game').getContext('webgl2'),pixels=new Uint8Array(40*40*4)

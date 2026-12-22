@@ -2,12 +2,12 @@ import sight from '../assets/icons/crosshair.svg'
 
 export const controls = `
   <div class="it-drive">
-    <div class="it-stick" data-touch="stick" aria-label="移动摇杆"><i></i></div>
+    <div class="it-stick" data-touch="stick" aria-label="이동 조이스틱"><i></i></div>
   </div>
-  <button data-touch="fire">${sight}开火</button>
-  <button data-touch="zoom" aria-pressed="false">开镜</button>
-  <button data-touch="thermal" aria-pressed="false">白热</button>
-  <button data-touch="center">回正<small></small></button>`
+  <button data-touch="fire">${sight}발사</button>
+  <button data-touch="zoom" aria-pressed="false">조준경</button>
+  <button data-touch="thermal" aria-pressed="false" aria-label="백색 열상"><span>열상</span></button>
+  <button data-touch="center" aria-label="조준 복귀"><span>복귀</span><small></small></button>`
 
 export function bindTouch(root,actions) {
   const pointers=new Map()
@@ -101,15 +101,15 @@ export function bindTouch(root,actions) {
 export function briefing(root,title,subtitle,back) {
   root.innerHTML=`<div class="it-brief">
     <small>${subtitle}</small><h2>${title}</h2>
-    <p>守住基地，消灭所有敌军</p>
+    <p>기지를 지키고 적 전차를 모두 격파하세요</p>
     <div class="it-training">
       <div class="it-range"><i></i><b>${sight}</b></div>
-      <button type="button">试射</button>
+      <button type="button">시험 발사</button>
     </div>
-    <p class="it-tip">左右拖动准星，对准红靶后点试射</p>
-    <div class="it-stage"><span>准备战场</span><output>0%</output></div>
+    <p class="it-tip">화면을 좌우로 끌어 붉은 표적을 조준한 뒤 시험 발사를 누르세요</p>
+    <div class="it-stage"><span>전장 준비</span><output>0%</output></div>
     <progress max="1" value="0"></progress>
-    <footer>${back}<span>载入完成后自动出战</span></footer>
+    <footer>${back}<span>불러오기가 끝나면 자동으로 전투를 시작합니다</span></footer>
   </div>`
   const range=root.querySelector('.it-range'),target=range.querySelector('i'),reticle=range.querySelector('b')
   let id
@@ -128,7 +128,7 @@ export function briefing(root,title,subtitle,back) {
   range.onlostpointercapture=e=>{ if(id===e.pointerId) id=null }
   root.querySelector('.it-training button').onclick=()=>{
     const hit=Math.abs(reticle.offsetLeft-target.offsetLeft)<=target.offsetWidth/2
-    root.querySelector('.it-tip').textContent=hit?'命中！开启点按瞄准后，点敌车再按开火':'未命中，左右拖动准星再试一次'
+    root.querySelector('.it-tip').textContent=hit?'명중! 탭하여 조준을 켜면 적 전차를 탭해 조준한 뒤 발사할 수 있습니다':'빗나갔습니다. 화면을 좌우로 끌어 다시 조준하세요'
     if(hit) target.style.left=target.offsetLeft>range.clientWidth/2?'24%':'76%'
   }
 }

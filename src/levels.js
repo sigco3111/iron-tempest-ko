@@ -11,53 +11,53 @@ const groups={
 
 const sectors=[
   ['port',[
-    ['防波堤','pua vq','wlh rw','wc. cw','pv. uq'],
-    ['断桥码头','qvm up','bww hb','rl. vr','fm. mf'],
-    ['潮汐仓库','cl. rc','mhm hm','uqi pl','bf. gb'],
-    ['双闸危机','pwn wq','ub. bv','lws wr','hu. vd'],
-    ['最后泊位','wk. kw','dwm wa','cbh bc','pr. lq']
+    ['방파제','pua vq','wlh rw','wc. cw','pv. uq'],
+    ['끊어진 다리의 부두','qvm up','bww hb','rl. vr','fm. mf'],
+    ['조수 창고','cl. rc','mhm hm','uqi pl','bf. gb'],
+    ['두 수문의 위기','pwn wq','ub. bv','lws wr','hu. vd'],
+    ['마지막 선석','wk. kw','dwm wa','cbh bc','pr. lq']
   ]],
   ['city',[
-    ['长街晨雾','cbi bc','u.. vr','lck ur','cl. rc'],
-    ['十字封锁','our vo','clh rc','..b ..','uv. uv'],
-    ['折角突围','uvl ru','rci vl','d.r ca','lv. ur'],
-    ['环城路口','cc. cc','ukd kv','lka kr','lc. cr'],
-    ['广场反攻','hvh uh','cs. sc','rna ml','ko. ok']
+    ['큰길의 아침 안개','cbi bc','u.. vr','lck ur','cl. rc'],
+    ['교차로 봉쇄','our vo','clh rc','..b ..','uv. uv'],
+    ['모퉁이 돌파','uvl ru','rci vl','d.r ca','lv. ur'],
+    ['순환도로 교차점','cc. cc','ukd kv','lka kr','lc. cr'],
+    ['광장 역습','hvh uh','cs. sc','rna ml','ko. ok']
   ]],
   ['dunes',[
-    ['沙海孤哨','g.a .g','fpt .r','l.h qf','od. .p'],
-    ['干涸河床','t.m mf','pm. .x','g.b mp','xn. .l'],
-    ['风蚀峡谷','sc. cs','ui. bv','lsf sr','cf. gc'],
-    ['绿洲伏击','fgl wr','wp. gf','fvh qw','bg. lf'],
-    ['落日堡垒','dek ea','ui. iv','hck ch','tl. rx']
+    ['모래 바다의 초소','g.a .g','fpt .r','l.h qf','od. .p'],
+    ['메마른 강바닥','t.m mf','pm. .x','g.b mp','xn. .l'],
+    ['바람이 깎은 협곡','sc. cs','ui. bv','lsf sr','cf. gc'],
+    ['오아시스 매복','fgl wr','wp. gf','fvh qw','bg. lf'],
+    ['노을의 요새','dek ea','ui. iv','hck ch','tl. rx']
   ]],
   ['snow',[
-    ['冻湖前线','fww fg','ml. rw','qkh pf','fg. qw'],
-    ['冰河渡口','gns nf','wn. nw','mwa wm','fu. vg'],
-    ['白桦坡道','fgb sf','gxt fg','fps xf','ft. gf'],
-    ['雪崩防线','esk se','ww. ww','rhg hl','ns. sn'],
-    ['极夜雷达站','lci cr','fgk gf','swh ws','gl. rf']
+    ['얼어붙은 호수 전선','fww fg','ml. rw','qkh pf','fg. qw'],
+    ['얼음강 나루터','gns nf','wn. nw','mwa wm','fu. vg'],
+    ['자작나무 비탈길','fgb sf','gxt fg','fps xf','ft. gf'],
+    ['눈사태 방어선','esk se','ww. ww','rhg hl','ns. sn'],
+    ['극야 레이더 기지','lci cr','fgk gf','swh ws','gl. rf']
   ]],
   ['forest',[
-    ['松林哨卡','ffh ff','gbl ff','ff. ig','fl. rf'],
-    ['林间暗渠','fnf gp','gmq nf','wnf fg','fg. pw'],
-    ['猎场回声','ftg xf','if. fi','gfk fg','xf. ft'],
-    ['伐木营地','cfg fc','ufb fv','gcs cg','ff. ff'],
-    ['山脊合围','esf se','tfk fx','ghi hg','fl. rf']
+    ['소나무 숲 검문소','ffh ff','gbl ff','ff. ig','fl. rf'],
+    ['숲속 지하 수로','fnf gp','gmq nf','wnf fg','fg. pw'],
+    ['사냥터의 메아리','ftg xf','if. fi','gfk fg','xf. ft'],
+    ['벌목 야영지','cfg fc','ufb fv','gcs cg','ff. ff'],
+    ['능선 포위전','esf se','tfk fx','ghi hg','fl. rf']
   ]],
   ['foundry',[
-    ['炉渣堆场','tch cx','cl. vr','xsi st','hr. lh'],
-    ['钢水栈桥','wnk nw','ss. ss','mwk wm','cb. bc'],
-    ['高炉阴影','isi si','chc hc','b.i .b','sk. ks'],
-    ['废铁迷阵','xrt lx','tiv it','xlk rx','tg. gx'],
-    ['铸造核心','ekc ke','si. is','ckh kc','sd. ds']
+    ['광재 야적장','tch cx','cl. vr','xsi st','hr. lh'],
+    ['용강 작업교','wnk nw','ss. ss','mwk wm','cb. bc'],
+    ['용광로의 그림자','isi si','chc hc','b.i .b','sk. ks'],
+    ['고철 미로','xrt lx','tiv it','xlk rx','tg. gx'],
+    ['주조 공장 중심부','ekc ke','si. is','ckh kc','sd. ds']
   ]],
   ['tunnel',[
-    ['北线入口','ss. ss','csb sc','is. si','sb. bs'],
-    ['侧洞交火','sev es','il. ri','ssh ss','cr. lc'],
-    ['回旋匝道','uvk uv','ssl rs','rci cl','ls. sr'],
-    ['深层要塞','eis ie','csk sc','isb si','sh. hs'],
-    ['破晓出口','ks. sk','cek ec','ith xi','kl. rk']
+    ['북쪽 구역 입구','ss. ss','csb sc','is. si','sb. bs'],
+    ['측면 통로 교전','sev es','il. ri','ssh ss','cr. lc'],
+    ['나선형 경사로','uvk uv','ssl rs','rci cl','ls. sr'],
+    ['지하 깊은 곳의 요새','eis ie','csk sc','isb si','sh. hs'],
+    ['새벽의 출구','ks. sk','cek ec','ith xi','kl. rk']
   ]]
 ]
 

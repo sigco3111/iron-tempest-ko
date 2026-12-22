@@ -311,7 +311,7 @@ export function createSim(levelIndex=0,onEvent=()=>{}) {
         player.hp=Math.min(player.maxHp,player.hp+3)
         base.hp=Math.min(base.maxHp,base.hp+2)
       }else player.shield=12
-      event('pickup',{kind:p.kind,label:{upgrade:'火控升级',repair:'战地抢修',shield:'主动防护'}[p.kind]})
+      event('pickup',{kind:p.kind,label:{upgrade:'사격통제 강화',repair:'현장 긴급 수리',shield:'능동 방호'}[p.kind]})
     }
   }
 

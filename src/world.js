@@ -187,7 +187,7 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,wallHeights,cell
     rejectUpload=reject
     if(onProgress)manager.onProgress=(_,loaded,total)=>onProgress(loaded/total)
     manager.onLoad=resolve
-    manager.onError=()=>reject(new Error('战区贴图解码失败'))
+    manager.onError=()=>reject(new Error('전장 텍스처를 읽을 수 없습니다'))
   })
   const loader=new T.TextureLoader(manager)
   const uploaded=mobile?new Set():null

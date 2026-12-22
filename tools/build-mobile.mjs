@@ -1,3 +1,4 @@
+import {koreanFont} from './korean-font.mjs'
 import {build} from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
 import {basename,relative} from 'node:path'
@@ -7,7 +8,7 @@ import {media} from './mobile-media.mjs'
 export async function buildPack(online=false,isMobile=true){
 const mediaFiles=new Map()
 const settings={bundle:true,format:'iife',platform:'browser',write:false,target:'es2022',charset:'utf8',minify:true}
-const define={__MOBILE__:String(isMobile),__ONLINE__:String(online),__METRICS_ORIGIN__:JSON.stringify(online&&process.env.IRON_METRICS_ORIGIN||'')}
+const define={__MOBILE__:String(isMobile),__ONLINE__:String(online),__NO_METRICS__:String(process.env.IRON_DISABLE_METRICS==='1'),__METRICS_ORIGIN__:JSON.stringify(online&&process.env.IRON_METRICS_ORIGIN||'')}
 const pack=await build({...settings,define,entryPoints:['src/mobile-pack.js']})
 const mobile={...settings,
   define,loader:{'.svg':'text'},
@@ -26,7 +27,7 @@ const mobile={...settings,
 const {outputFiles}=await build({...mobile,entryPoints:['src/main.js'],outfile:'game.js'})
 const renderer=await build({...mobile,entryPoints:['src/render.js'],globalName:'ironEngine'})
 const source=ext=>outputFiles.find(f=>f.path.endsWith(ext)).text
-const notices=await Promise.all(['node_modules/three/LICENSE','assets/icons/LICENSE','docs/sound.md'].map(path=>readFile(path,'utf8')))
+const notices=await Promise.all(['node_modules/three/LICENSE','assets/icons/LICENSE','assets/fonts/OFL.txt','docs/sound.md'].map(path=>readFile(path,'utf8')))
 const images=names=>names.split(' ').map(n=>n+'.webp')
 const audio='cannon distant bricks engine ricochet clang plate lever slide'.split(' ').map(n=>n+'.pcm')
 const common=images('metal_plate rusty_metal_02 armor-wear stowage fx combustion trees bastion industrial')
@@ -60,7 +61,7 @@ for(const key of order){
   sizes[key]=data.length
   payload[key]=data.match(/.{1,98304}/g).map(chunk=>`<script>ironPack.put("${key}","${chunk}")</script>`).join('')
 }
-const intro=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+const intro=`<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <!-- 游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）
      Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -68,12 +69,12 @@ const intro=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0c1114">
-<title>钢铁雷雨 · 手机版</title><link rel="icon" href="data:image/svg+xml;base64,${(await readFile('site/favicon.svg')).toString('base64')}">
-<style>html,body{margin:0;background:#0c1114;overflow:hidden;overscroll-behavior:none}
+<title>아이언 템페스트 · 모바일판</title><link rel="icon" href="data:image/svg+xml;base64,${(await readFile('site/favicon.svg')).toString('base64')}">
+<style>${await koreanFont()}html,body{margin:0;background:#0c1114;overflow:hidden;overscroll-behavior:none}
 #game,#ui,#boot{position:fixed;inset:0;width:100%;height:100%;width:100dvw;height:100dvh}
-#boot{display:grid;place-content:center;color:#f8eddb;font:700 24px system-ui;text-align:center;letter-spacing:.15em}
-#boot small{font:14px system-ui;color:#dfb572;margin:14px}#boot progress{width:100%;accent-color:#dfb572}</style></head>
-<body><canvas id="game"></canvas><div id="ui"></div><div id="boot">钢铁雷雨<small>正在载入封面</small><progress max="1" value="0"></progress></div>
+#boot{display:grid;place-content:center;color:#f8eddb;font:700 24px IronKo,system-ui;text-align:center;letter-spacing:.15em}
+#boot small{font:14px IronKo,system-ui;color:#dfb572;margin:14px}#boot progress{width:100%;accent-color:#dfb572}</style></head>
+<body><canvas id="game"></canvas><div id="ui"></div><div id="boot">아이언 템페스트<small>시작 화면 불러오는 중</small><progress max="1" value="0"></progress></div>
 <style>${source('.css').replace(/<\/style/gi,'<\\/style')}</style>
 <script>${pack}ironPack.init(${JSON.stringify({sizes,groups})})</script>
 ${payload['hero.webp']}
