@@ -17,9 +17,9 @@ Each build writes a standalone HTML file at the project root. The mobile build f
 
 ## GitHub 发行署名 · GitHub release credit
 
-今后的 GitHub 发行说明请保留「游戏主架构师 · Astra（OpenAI Codex，AI 助手）」。
+今后的 GitHub 发行说明请保留「游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）」。
 
-Keep “Lead Game Architect · Astra (OpenAI Codex, AI assistant)” in future GitHub release notes.
+Keep “Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant)” in future GitHub release notes.
 
 ## Optional checks / 可选检查
 

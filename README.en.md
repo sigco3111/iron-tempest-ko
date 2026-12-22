@@ -47,6 +47,6 @@ If your browser temporarily loses 3D rendering, the game pauses even in photo mo
 
 Your browser stores cleared missions, the selected mission and settings locally. Mobile and desktop have separate saves. Switching browsers, moving between online and offline play, or clearing site data can leave your previous save unavailable.
 
-Lead Game Architect · Astra (OpenAI Codex, AI assistant)
+Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant)
 
 [Build from source](docs/BUILD.md) · [Credits and licenses](CREDITS.md)

@@ -49,6 +49,6 @@
 
 通关记录、所选关卡和设置保存在当前浏览器。手机与桌面版分开存档，换浏览器、切换在线与离线版本或清除网站数据都可能使原存档不可用。
 
-游戏主架构师 · Astra（OpenAI Codex，AI 助手）
+游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）
 
 [从源码构建](docs/BUILD.md) · [素材来源与许可](CREDITS.md)

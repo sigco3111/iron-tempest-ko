@@ -1,8 +1,8 @@
 # 素材与致谢 · Credits
 
-游戏主架构师 · Astra（OpenAI Codex，AI 助手）
+游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）
 
-Lead Game Architect · Astra (OpenAI Codex, AI assistant)
+Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant)
 
 ---
 

@@ -53,8 +53,8 @@ for(const key of order){
   payload[key]=data.match(/.{1,98304}/g).map(chunk=>`<script>ironPack.put("${key}","${chunk}")</script>`).join('')
 }
 const intro=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<!-- 游戏主架构师 · Astra（OpenAI Codex，AI 助手）
-     Lead Game Architect · Astra (OpenAI Codex, AI assistant) -->
+<!-- 游戏主架构师 · GPT-6.3 Astra Persistent（OpenAI Codex，AI 助手）
+     Lead Game Architect · GPT-6.3 Astra Persistent (OpenAI Codex, AI assistant) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
