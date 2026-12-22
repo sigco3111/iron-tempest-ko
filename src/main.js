@@ -32,6 +32,7 @@ let aim=0,zoom=false,thermal=false,trigger=false,tap=false,activeInput=false,loc
 let lastClientX=null,photo,drag,quality,photoDirty
 let edgeTurn=0,edgeStart=0
 let last=0,elapsed=0,escapeAt=-Infinity
+let previousX,previousZ,followYaw=0
 const keys=new Set(),held=code=>keys.has(code)
 let throttle=0,steering=0,mapOpen=false,loadId=0,previewId=0
 const toggleScreen=mobile?mobileFullscreen(()=>ui.fullscreenHelp()):null
@@ -252,6 +253,7 @@ async function start(i,retry=false){
     }
     sim=createSim(i,handleEvent)
     aim=sim.player.aim
+    followYaw=0
     audio=createAudio()
     audio.setOptions(options)
     // Select the room before unlock builds its stereo impulse response.
@@ -305,8 +307,7 @@ async function start(i,retry=false){
     if(id!==loadId)return
     ui.playing(i)
     state='playing'
-    elapsed=0
-    last=performance.now()
+    resetClock()
     audio.cue('start')
     render(0)
     if(document.hidden||!document.hasFocus())pause()
@@ -317,6 +318,7 @@ function enterPhoto(){
   release()
   audio.pause(true)
   aim=sim.player.aim
+  followYaw=0
   photo={yaw:sim.player.yaw+.68,pitch:.29,distance:11,focus:0,aperture:(mobile?quality!=='ultra':quality==='low')?0:.42}
   ui.photo(photo,quality,sim.time)
   drawPhoto()
@@ -365,8 +367,7 @@ function resume(){
   audio.pause(false)
   activeInput=true
   ui.playing(selected)
-  elapsed=0
-  last=performance.now()
+  resetClock()
   state='playing'
   render(0)
 }
@@ -523,12 +524,23 @@ window.addEventListener('mousemove',e=>{
 })
 }
 const turn=()=>mobile?steering:Number(held('KeyD'))-Number(held('KeyA'))
+function resetClock(){
+  elapsed=0
+  last=performance.now()
+  previousX=previousZ=null
+}
 function render(dt){
   const p=sim.player
   audio.update({time:sim.time,x:p.x,z:p.z,yaw:p.aim,speed:Math.abs(p.speed)/13,turn:turn(),
     threat:sim.threat,baseDanger:sim.baseDanger,occlusion:sim.occlusion,enemies:sim.enemies,shells:sim.shells})
-  view.frame(sim,dt,{aim:p.aim,zoom,thermal:zoom&&thermal,shake:options.shake,activeInput})
-  ui.hud(sim,{zoom,fov:mobile?view.fov:undefined,thermal:zoom&&thermal,target:zoom?sim.target():null,map:mobile?mapOpen:held('Tab'),aim:p.aim})
+  // Only interpolate completed movement. Mobile hull steering already
+  // advances the next aim after step(), so direct turret input stays immediate.
+  const t=previousX===null||sim.status!=='playing'?1:elapsed/tick
+  const x=t===1?p.x:previousX+(p.x-previousX)*t
+  const z=t===1?p.z:previousZ+(p.z-previousZ)*t
+  const heading=p.aim+followYaw*t
+  view.frame(sim,dt,{x,z,aim:heading,zoom,thermal:zoom&&thermal,shake:options.shake,activeInput})
+  ui.hud(sim,{zoom,fov:mobile?view.fov:undefined,thermal:zoom&&thermal,target:zoom?sim.target():null,map:mobile?mapOpen:held('Tab'),aim:heading})
 }
 const tick=1/60
 function frame(now){
@@ -548,11 +560,15 @@ function frame(now){
     while(elapsed>=tick&&sim.status==='playing'){
       if(edgeTurn&&now-edgeStart>=180)aim+=edgeTurn*tick*(zoom?.37:1)
       aim+=(held('ArrowRight')-held('ArrowLeft'))*tick*(zoom?.55:1.73)
+      previousX=sim.player.x
+      previousZ=sim.player.z
       const yaw=sim.player.yaw
       sim.step(tick,{move:mobile?throttle:held('KeyW')-held('KeyS'),turn:turn(),aim,fire:tap||trigger||held('Space')})
+      followYaw=0
       if(mobile&&steering&&!zoom){
         const delta=sim.player.yaw-yaw
-        aim+=Math.atan2(Math.sin(delta),Math.cos(delta))
+        followYaw=Math.atan2(Math.sin(delta),Math.cos(delta))
+        aim+=followYaw
       }
       tap=false
       elapsed-=tick

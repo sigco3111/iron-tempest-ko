@@ -377,7 +377,7 @@ export function createUI(root,levels,actions) {
     for(const e of s.enemies) {
       const dx=e.x-p.x,dz=e.z-p.z
       if(dx*dx+dz*dz>48*48) continue
-      const a=Math.atan2(dx,-dz)-p.aim
+      const a=Math.atan2(dx,-dz)-yaw
       if(Math.cos(a)<=visible) angles.push(a)
     }
     // Narrow screens omit the compass. Heading still affects damage and threat arcs.

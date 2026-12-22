@@ -678,10 +678,8 @@ export function makeCockpit() {
   root.add(deck)
   const gun=mount(root,true,paint,0,-.888,-1.943)
   root.traverse(o=>{o.castShadow=false})
-  let phase=0
-  return {root,muzzle:gun.muzzle,update(dt,speed,recoil) {
-    phase+=dt*(11+Math.abs(speed)*1.6)
-    root.position.y=Math.sin(phase)*Math.min(.009,Math.abs(speed)*.0008)-.025*recoil
+  return {root,muzzle:gun.muzzle,update(_dt,_speed,recoil) {
+    root.position.y=-.025*recoil
     gun.kick(recoil)
   }}
 }

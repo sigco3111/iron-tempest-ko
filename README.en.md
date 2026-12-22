@@ -39,6 +39,8 @@ On a phone, play in portrait or landscape. Retry the same mission from the pause
 | Pause | Tap the pause button | Esc or P |
 | Photo mode | Pause and choose 战地摄影 | F to enter or leave |
 
+The view and gun barrel stay steady as you drive and turn, and you can disable camera shake from firing, hits and near misses under **镜头震动** in settings.
+
 Photo mode freezes the action. Drag to orbit the tank, pinch or use the mouse wheel to move closer, then choose **保存 PNG** to save the shot.
 
 Use a browser with **WebGL 2 and Web Audio**. Your first tap or click enables sound. For offline play, download either HTML file and open it in a browser that allows local pages to run scripts. Some phone file viewers only show a preview. If that happens, use the play links above.

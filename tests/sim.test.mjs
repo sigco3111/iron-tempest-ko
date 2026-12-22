@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LEVELS} from '../src/levels.js'
 import {createSim} from '../src/sim.js'
+import {makeCockpit} from '../src/armor.js'
+import {Vector3} from 'three'
 
 const tick=1/60
 function run(sim,seconds,input=()=>({})){
@@ -39,6 +41,30 @@ test('all starts have room to drive; reversing stops at cover and allows escape'
   assert.ok(s.player.z>63&&s.player.z<=63.9)
   run(s,1,()=>({move:1}))
   assert.ok(s.player.z<58)
+})
+
+test('driving keeps the cockpit muzzle level and firing still kicks it back',()=>{
+  const s=createSim(0),p=s.player,cockpit=makeCockpit()
+  const muzzle=()=>cockpit.muzzle.getWorldPosition(new Vector3())
+  const start=muzzle()
+  function step(input){
+    s.step(tick,input)
+    cockpit.update(tick,p.speed,p.recoil)
+  }
+  for(const move of [1,-1]){
+    const z=p.z
+    for(let n=0;n<60;n++){
+      step({move:n<30?move:0})
+      if(n===29)assert.equal(Math.sign(p.speed),move)
+      assert.equal(muzzle().y,start.y)
+    }
+    assert.ok((z-p.z)*move>0)
+    assert.equal(p.speed,0)
+  }
+  step({fire:true})
+  assert.ok(muzzle().z>start.z)
+  for(let n=0;n<30;n++)step()
+  assert.deepEqual(muzzle(),start)
 })
 
 test('every stage deploys mobile attackers and punishes an idle defender',()=>{

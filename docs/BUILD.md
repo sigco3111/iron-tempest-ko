@@ -11,6 +11,14 @@ npm run build
 npm run build:mobile
 ```
 
+`npm test` checks that the cockpit muzzle stays level while driving forward, reversing and braking, then recoils and returns to rest after firing.
+
+`npm test` 检查前进、倒车和刹停时驾驶舱内看到的炮口高度是否稳定，以及开火后炮管是否后坐并复位。
+
+The first-person view interpolates movement between completed 60 Hz simulation steps. Check steady driving at 90 and 120 Hz as well as 60 Hz.
+
+第一人称视角在已完成的 60 Hz 物理步之间插值。请在 60、90 和 120 Hz 下检查匀速行驶是否平顺。
+
 Each build writes a standalone HTML file at the project root. The mobile build fails at 10,000,000 bytes or more. Encoder versions may affect size and checksums. The reference build used Node.js 26.8.1, npm 11.19.0, cwebp 1.6.0 and FFmpeg 8.1.
 
 桌面版输出 `钢铁雷雨.html`，手机版输出 `钢铁雷雨-手机版.html`。两份文件均可独立运行。手机版达到 10,000,000 字节时构建会失败。编码器版本可能影响文件大小和校验值。参考构建使用 Node.js 26.8.1、npm 11.19.0、cwebp 1.6.0 和 FFmpeg 8.1。

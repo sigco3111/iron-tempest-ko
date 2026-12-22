@@ -156,7 +156,7 @@ export function createView(canvas){
   const luminous=Object.fromEntries(Object.entries(lootColors).map(([k,color])=>[k,new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(2.7),toneMapped:false})]))
   const muzzle=new T.Vector3(),centre=new T.Vector3()
   const orbit=new T.PerspectiveCamera(51,1,.075,1600)
-  let zoomTime,previousYaw,filteredSpeed,pitchLag,bank,travel,shotAge
+  let zoomTime,shotAge
   let scene,world,fx,high,ultra,intro,kick,shock,roll,elapsed,sensor,optics
   let warmupGroup,warmupWreck
   let shade,skyFill,afterglow,wetTime
@@ -241,8 +241,8 @@ export function createView(canvas){
     shade=1;afterglow=wetTime=bounce.intensity=0
     intro=s.time===0
     kick=shock=roll=elapsed=0
-    zoomTime=filteredSpeed=pitchLag=bank=travel=0
-    shotAge=1;previousYaw=s.player.yaw
+    zoomTime=0
+    shotAge=1
     flash.intensity=0
     camera.fov=62;camera.updateProjectionMatrix()
   }
@@ -392,7 +392,7 @@ export function createView(canvas){
     optics?.finish(orbit,world,wetTime,false,1,elapsed,0,
       photo.focus||orbit.position.distanceTo(centre),photo.aperture)
   }
-  function frame(s,dt,{aim=s.player.aim,zoom=false,thermal=false,shake=true,activeInput=false,photo=null}={}){
+  function frame(s,dt,{x=s.player.x,z=s.player.z,aim=s.player.aim,zoom=false,thermal=false,shake=true,activeInput=false,photo=null}={}){
     if(!scene)return
     if(photo){photograph(s,photo);return}
     elapsed+=dt
@@ -403,13 +403,6 @@ export function createView(canvas){
     const fov=62-39*lens+portrait*(intro?22:12-9*lens)
     const cockpitVisible=!intro&&!zoom&&lens<.075
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
-    const turn=p.yaw-previousYaw
-    previousYaw=p.yaw
-    filteredSpeed=T.MathUtils.damp(filteredSpeed,p.speed,6,dt)
-    pitchLag=T.MathUtils.damp(pitchLag,(p.speed-filteredSpeed)*.00145,14,dt)
-    const yawRate=dt?Math.atan2(Math.sin(turn),Math.cos(turn))/dt:0
-    bank=T.MathUtils.damp(bank,clamp(yawRate,-2,2)*(.003+.00064*Math.abs(p.speed)),8,dt)
-    travel+=Math.abs(p.speed)*dt
     shotAge=Math.min(1,shotAge+dt)
     const recoil=shotAge<.48?Math.exp(-shotAge*9.8)*Math.sin(shotAge*26)*(1-T.MathUtils.smoothstep(shotAge,.29,.48)):0
     const sway=shake&&cockpitVisible?1:0
@@ -425,9 +418,6 @@ export function createView(canvas){
         if(pressure>shock){shock=pressure;roll=Math.sign(lateral)}
       }
     }
-    const roughness=({dunes:1.17,forest:1.44,snow:.88,tunnel:.54})[s.level.theme]??.76
-    const road=roughness*Math.min(1,Math.abs(p.speed)/10)*
-      (.012*Math.sin(travel*3.17)+.006*Math.sin(travel*7.92)+.008*Math.sin(travel*1.43))
     own.root.visible=intro
     if(intro){
       place(own,p,dt)
@@ -436,15 +426,14 @@ export function createView(canvas){
       camera.lookAt(p.x,1.85,p.z-2.35-u*3.5+portrait*2.35*a)
     }else{
       const vibration=Math.sin(elapsed*53)*shock
-      camera.position.set(p.x,2.75-.63*lens+sway*(road+.058*vibration-.056*recoil),p.z)
-      camera.rotation.set(-.022+.018*lens+sway*(.017*kick+.012*recoil+.015*vibration+pitchLag),
-        -aim+sway*.009*shock*Math.cos(elapsed*41),sway*(.024*shock*roll-bank),'YXZ')
+      camera.position.set(x,2.75-.63*lens+sway*(.058*vibration-.056*recoil),z)
+      camera.rotation.set(-.022+.018*lens+sway*(.017*kick+.012*recoil+.015*vibration),
+        -aim+sway*.009*shock*Math.cos(elapsed*41),sway*.024*shock*roll,'YXZ')
     }
     camera.updateMatrixWorld()
-    cockpit.update(dt,p.speed*sway,p.recoil+sway*.34*recoil)
-    cockpit.root.rotation.set(-sway*(pitchLag*.49+recoil*.019),0,sway*.27*bank)
-    cockpit.root.position.y-=sway*road*.35
-    flash.position.set(p.x+Math.sin(aim)*4.65,2.63,p.z-Math.cos(aim)*4.65)
+    cockpit.update(dt,p.speed,p.recoil+sway*.34*recoil)
+    cockpit.root.rotation.x=-sway*recoil*.019
+    flash.position.set(x+Math.sin(aim)*4.65,2.63,z-Math.cos(aim)*4.65)
     vehicles(s,dt);world.update(dt,s.time,camera)
     fx.update(dt,camera,s.shells,cockpitVisible?cockpit.muzzle.getWorldPosition(muzzle):null,p,s.enemies)
     wetTime+=dt*(1+Math.abs(p.speed)*.043)
