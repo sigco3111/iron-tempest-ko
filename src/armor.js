@@ -7,6 +7,19 @@ const glass = 0x25515b, light = 0xffdeb0, red = 0xc64828, pale = 0xc8c6ae
 const cache = new Map()
 let finishes,paintReady,atlasReady
 export function armorReady(){return Promise.all([paintReady,atlasReady])}
+// Cached prototypes can outlive the level that last displayed them. Dispose
+// GPU bindings without rebuilding the shared CPU geometry or paint on restore.
+export function releaseArmorGPU(){
+  if(!finishes)return
+  const resources=new Set(finishes)
+  for(const group of cache.values())group.traverse(o=>{
+    if(o.isMesh)resources.add(o.geometry)
+  })
+  for(const material of finishes){
+    for(const value of Object.values(material))if(value?.isTexture)resources.add(value)
+  }
+  for(const resource of resources)resource.dispose()
+}
 const climate=new THREE.Vector4()
 
 // One active battlefield. Share the coating uniforms across the gun, deck
@@ -44,32 +57,61 @@ function coatedSteel(shader){
 function wetPaint() {
   const n = 1024, pixels = new Uint8Array(n * n * 4)
   let seed = 713
-  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const grain = new Float32Array(n*n)
-  for(let i=0;i<grain.length;i++)grain[i]=random()-.5
-  const scales=[4,16,64,128]
-  for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
-    let v = 193 + 23 * grain[y*n+x]
-    let deposit=0
-    for (let level=0;level<scales.length;level++) {
-      const k=scales[level]
-      const a = x/k, b = y/k, i = Math.floor(a), j = Math.floor(b)
-      // The four noise grids wrap at power-of-two periods.
-      const mask=n/k-1,next=(i+1)&mask,row=j*n,below=((j+1)&mask)*n
-      const noise=MathUtils.lerp(MathUtils.lerp(grain[row+i],grain[row+next],a-i),
-        MathUtils.lerp(grain[below+i],grain[below+next],a-i),b-j)
-      if(k<128)v+=32*noise
-      deposit+=noise*(k===128?.91:k===64?.57:k===16?.28:.18)
+  for(let i=0;i<grain.length;i++){
+    seed=Math.imul(seed,16807)
+    grain[i]=(seed>>>0)/4294967296-.5
+  }
+  // Cache two horizontal interpolation rows per octave. Keep doubles so
+  // rounding follows the original bilinear evaluation right up to the byte write.
+  function interpolate(row,k,j){
+    const base=j*n,mask=n/k-1
+    for(let i=0;i<=mask;i++){
+      const a=grain[base+i],b=grain[base+((i+1)&mask)]
+      for(let x=0;x<k;x++)row[i*k+x]=MathUtils.lerp(a,b,x/k)
     }
-    const offset=4*(y*n+x)
-    pixels[offset]=pixels[offset+1]=MathUtils.clamp(v,80,255)
-    pixels[offset+2]=MathUtils.clamp(128+deposit*230,0,255)
-    pixels[offset+3]=MathUtils.clamp(124+(v-193)*3.4,0,255)
+  }
+  const line=()=>new Float64Array(n)
+  const layers=[4,16,64,128].map(k=>{
+    const below=line()
+    interpolate(below,k,0)
+    return {k,row:line(),below,t:0}
+  })
+  const [fine,medium,coarse,broad]=layers
+  for(let y=0;y<n;y++){
+    for(const layer of layers){
+      const {k}=layer
+      if(y%k===0){
+        const spare=layer.row
+        layer.row=layer.below
+        layer.below=spare
+        interpolate(spare,k,(y/k+1)%(n/k))
+      }
+      layer.t=(y%k)/k
+    }
+    paintRow(y)
+  }
+  // Keep the hot pixel loop separate so JavaScriptCore can optimize it on first use.
+  function paintRow(y){
+    const {row:a0,below:a1,t:ta}=fine,{row:b0,below:b1,t:tb}=medium
+    const {row:c0,below:c1,t:tc}=coarse,{row:d0,below:d1,t:td}=broad
+    for(let x=0;x<n;x++){
+      const a=(1-ta)*a0[x]+ta*a1[x],b=(1-tb)*b0[x]+tb*b1[x]
+      const c=(1-tc)*c0[x]+tc*c1[x],d=(1-td)*d0[x]+td*d1[x]
+      const v=193+23*grain[y*n+x]+32*a+32*b+32*c
+      const deposit=a*.18+b*.28+c*.57+d*.91
+      const offset=4*(y*n+x)
+      pixels[offset]=pixels[offset+1]=MathUtils.clamp(v,80,255)
+      pixels[offset+2]=MathUtils.clamp(128+deposit*230,0,255)
+      pixels[offset+3]=MathUtils.clamp(124+(v-193)*3.4,0,255)
+    }
   }
   // Vary the micro-surface and roughness independently of the paint.
+  const random = () => ((seed = Math.imul(seed, 16807)) >>> 0) / 4294967296
   for(let i=0;i<12700;i++){
     const x=random()*n|0,y=random()*n|0,r=.85+random()**4*3.15
-    for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++){
+    const span=Math.floor(r)
+    for(let a=-span;a<=span;a++)for(let b=-span;b<=span;b++){
       const h=1-(a*a+b*b)/(r*r)
       if(h<=0)continue
       const p=((x+a+n)%n+((y+b+n)%n)*n)*4
@@ -225,7 +267,12 @@ function materials() {
 // Bake rigid assemblies once. Independent parts retain their own local origins.
 function assembly(key, build) {
   if (!cache.has(key)) {
-    const bins = materials().map(()=>({position:[],normal:[],color:[],uv:[]}))
+    const bins = materials().map(()=>({position:[],normal:[],color:[],uv:[],index:[]}))
+    // Share only within one face, preserving hard edges and atlas seams.
+    function quad(bin){
+      const i=bin.position.length/3
+      bin.index.push(i,i+1,i+2,i,i+2,i+3)
+    }
     const heavy=key.endsWith('t14')||key==='tubefalse'+fleet.t14[0]
     const exterior=heavy||key==='bodym1'||key==='towerm1'||key==='wheelsm1'||key==='shoesm1'
     const finish = heavy?8:exterior?7:key==='deck'||key.startsWith('tubetrue')?4:0
@@ -236,7 +283,12 @@ function assembly(key, build) {
       const u = Math.abs(n.x) > Math.abs(n.z) ? 'z' : 'x'
       const v = Math.abs(n.y) > .72 ? 'z' : 'y'
       paint.setHex(c)
-      for (const p of e ? [a,b,d,a,d,e] : [a,b,d]) {
+      if(e)quad(bin)
+      else{
+        const i=bin.position.length/3
+        bin.index.push(i,i+1,i+2)
+      }
+      for (const p of e ? [a,b,d,e] : [a,b,d]) {
         bin.position.push(p.x,p.y,p.z)
         const normal=startNormal ? (p===a||p===e?startNormal:endNormal) : n
         bin.normal.push(normal.x,normal.y,normal.z)
@@ -307,7 +359,7 @@ function assembly(key, build) {
       }
       const start=colors.length
       face(glass,...front)
-      for(const [i,c] of [0x101d22,0x192626,0x617b77,0x101d22,0x617b77,0x3e646b].entries())
+      for(const [i,c] of [0x101d22,0x192626,0x617b77,0x3e646b].entries())
         paint.setHex(c).toArray(colors,start+i*3)
     }
     // Rounded, slightly sagging stowage. Each face has local atlas coordinates,
@@ -327,7 +379,8 @@ function assembly(key, build) {
         const n=new V().subVectors(q,p).cross(new V().subVectors(t,p)).normalize()
         const side=Math.abs(n.x)>Math.abs(n.z),top=Math.abs(n.y)>.72
         const panel=top&&index>=3&&index<6?index-3:index
-        for(const v of [p,q,r,p,r,t]){
+        quad(bin)
+        for(const v of [p,q,r,t]){
           const u=side&&!top?(z-v.z)/d:(v.x-x)/a
           const f=top?(z-v.z)/d:(v.y-y)/b
           const shade=.76+.19*f
@@ -341,7 +394,8 @@ function assembly(key, build) {
     }
     function topPanel(index,x,y,z,w,l) {
       const bin=bins[6]
-      for(const [u,v] of [[-1,-1],[-1,1],[1,1],[-1,-1],[1,1],[1,-1]]){
+      quad(bin)
+      for(const [u,v] of [[-1,-1],[-1,1],[1,1],[1,-1]]){
         bin.position.push(x+u*w/2,y,z+v*l/2)
         bin.normal.push(0,1,0)
         bin.color.push(.82,.82,.82)
@@ -353,8 +407,9 @@ function assembly(key, build) {
     bins.forEach((bin,i)=>{
       if(!bin.position.length) return
       const geo=new THREE.BufferGeometry()
-      for(const [name,values] of Object.entries(bin))
-        geo.setAttribute(name,new THREE.Float32BufferAttribute(values,name==='uv'?2:3))
+      geo.setIndex(bin.index)
+      for(const name of ['position','normal','color','uv'])
+        geo.setAttribute(name,new THREE.Float32BufferAttribute(bin[name],name==='uv'?2:3))
       const mesh=new Mesh(geo,materials()[i])
       mesh.castShadow=mesh.receiveShadow=true
       group.add(mesh)

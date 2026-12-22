@@ -27,7 +27,7 @@ for(const key of Object.keys(defaults)){
 function save(){
   try{localStorage.setItem(storage,JSON.stringify({cleared,options,selected}))}catch{}
 }
-let state='menu',sim,view,audio,previewAudio,previewTimers=[]
+let state='menu',sim,view,audio,previewAudio,previewTimers=[],graphicsLost=false
 let aim=0,zoom=false,thermal=false,trigger=false,tap=false,activeInput=false,locked=false
 let lastClientX=null,photo,drag,quality,photoDirty
 let edgeTurn=0,edgeStart=0
@@ -128,8 +128,8 @@ async function preview(theme='port'){
   if(state==='result')audio.pause(true)
   const a=previewAudio=createAudio()
   a.setOptions(options)
-  a.unlock()
   a.scene(theme)
+  a.unlock()
   a.update({x:0,z:0,yaw:0,speed:0,turn:0,threat:0,baseDanger:false,occlusion:()=>0,enemies:[],shells:[]})
   a.shot(-104,-60,false)
   previewTimers=[setTimeout(()=>a.shot(14,-5,false),1550),
@@ -179,9 +179,43 @@ function fail(error,message){
   if(mobile){window.ironPack.cancelUnlock?.();view?.clear()}
   ui.error(message||'无法加载三维场景，请检查浏览器的 WebGL 2 与硬件加速设置。')
 }
+function contextLost(event){
+  event.preventDefault()
+  graphicsLost=true
+  stopPreview()
+  pause()
+  if(state==='paused'){
+    state='recovering'
+    ui.recovering()
+  }
+  if(state==='result')ui.resultWaiting(true)
+  view.releaseGPU()
+  if(state==='loading'){
+    loadId++
+    state='error'
+    audio?.destroy()
+    audio=null
+    if(mobile)window.ironPack.cancelUnlock?.()
+    view.clear()
+    ui.error('图形服务中断，请在恢复后返回主菜单重新进入战场。')
+  }
+}
+function contextRestored(){
+  graphicsLost=false
+  if(state!=='recovering'&&state!=='result')return
+  view.resize()
+  view.frame(sim,0,{shake:false})
+  if(state==='result'){ui.resultWaiting(false);return}
+  state='paused'
+  ui.pause()
+}
 const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>mobile?setTimeout(resolve,0):requestAnimationFrame(resolve)))
 async function start(i,retry=false){
   if(!validIndex(i)||state==='loading')return
+  if(graphicsLost){
+    if(state!=='result')ui.error('正在等待图形服务恢复，请稍后重试。')
+    return
+  }
   const reuse=mobile&&retry&&(state==='paused'||state==='result')&&sim.level===LEVELS[i]&&quality===options.quality
   const id=++loadId
   const progress=(fraction,label)=>{if(id===loadId)ui.progress(fraction,label)}
@@ -216,19 +250,25 @@ async function start(i,retry=false){
       await paint()
       if(id!==loadId)return
     }
+    sim=createSim(i,handleEvent)
+    aim=sim.player.aim
     audio=createAudio()
     audio.setOptions(options)
+    // Select the room before unlock builds its stereo impulse response.
+    audio.scene(sim.level.theme,{grid:sim.grid,blocks:sim.blocks,seed:sim.level.seed})
     audio.unlock()
     if(!reuse){
       if(mobile)progress(.42,'组装装甲与火控')
       await paint()
       if(id!==loadId)return
       if(view)view.clear()
-      else view=createView(canvas)
+      else{
+        view=createView(canvas)
+        // Three must rebuild its renderer before we redraw the paused scene.
+        canvas.addEventListener('webglcontextlost',contextLost)
+        canvas.addEventListener('webglcontextrestored',contextRestored)
+      }
     }
-    sim=createSim(i,handleEvent)
-    aim=sim.player.aim
-    audio.scene(sim.level.theme,{grid:sim.grid,blocks:sim.blocks,seed:sim.level.seed})
     quality=options.quality
     if(reuse)view.restart(sim)
     else if(mobile){
@@ -247,10 +287,14 @@ async function start(i,retry=false){
       if(id!==loadId)return
       await view.compile(sim,true)
       if(id!==loadId)return
-      progress(.93,'预热驾驶舱与热成像')
+      progress(.93,'预热驾驶舱')
       await paint()
       if(id!==loadId)return
       view.warmup(sim)
+      progress(.94,'预热热成像')
+      await paint()
+      if(id!==loadId)return
+      view.warmSensor(sim)
       progress(.95,'绘制首帧')
       await paint()
       if(id!==loadId)return
@@ -367,6 +411,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
 window.addEventListener('blur',suspend)
 function resize(){
   edgeTurn=0
+  if(graphicsLost)return
   if(!mobile){view?.resize();photoDirty=true;return}
   if(!view||!sim||!view.resize())return
   ui.resetTouch()

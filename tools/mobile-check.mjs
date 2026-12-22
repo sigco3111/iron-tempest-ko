@@ -155,6 +155,31 @@ try{
     console.log('fullscreen denied once across two starts')
     await multiTouch(page,tap)
   }
+  const canLose=await page.evaluate(()=>{
+    window.lossExtension=document.querySelector('#game').getContext('webgl2').getExtension('WEBGL_lose_context')
+    if(!window.lossExtension)return false
+    window.lossExtension.loseContext()
+    return true
+  })
+  if(canLose){
+    await page.waitForSelector('#ui[data-view=recovering]')
+    await page.evaluate(()=>window.lossExtension.restoreContext())
+    await page.waitForSelector('#ui[data-view=pause]')
+    await tap('resume')
+    await page.waitForSelector('#ui[data-view=battle]')
+    await touch('[data-touch=thermal]')
+    await page.waitForFunction(()=>document.querySelector('.it-channel strong')?.textContent==='白热')
+    // Read after the game draws the next frame, before presentation clears the back buffer.
+    const {lost,error,range}=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+      const gl=document.querySelector('#game').getContext('webgl2'),pixels=new Uint8Array(40*40*4)
+      gl.readPixels(gl.drawingBufferWidth>>1,gl.drawingBufferHeight>>1,40,40,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      resolve({lost:gl.isContextLost(),error:gl.getError(),range:new Set(pixels).size})
+    })))
+    assert.equal(lost,false)
+    assert.equal(error,0)
+    assert(range>5,'empty thermal frame after WebGL recovery')
+    console.log('WebGL restored, resumed battle and thermal readback',range)
+  }else console.log('skip WebGL recovery: WEBGL_lose_context unavailable')
   await page.goto(file.href)
   const assets=[...new Set([...html.toString().matchAll(/ironPack\.put\("([^"]+)"/g)].map(m=>m[1]))]
   const counts=await page.evaluate(async names=>{

@@ -147,8 +147,9 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
   const [mist,zenith,sunColor,fill,ground,density]=final?finalePalettes[theme]:palettes[theme]
   const eventPower={value:0}
   const emergency=tunnel?Array.from({length:3},(_,i)=>new T.MeshBasicMaterial({color:final&&i!==1?0xff3420:0xffffff,toneMapped:false})):[]
-  let state=seed>>>0
-  function rand(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+  // Keep signed 32-bit state and convert to unsigned only for normalization.
+  let state=seed|0
+  function rand(){state=(Math.imul(state,1664525)+1013904223)|0;return (state>>>0)/4294967296}
   const root=new T.Group()
   scene.add(root)
   scene.background=new T.Color(mist)
@@ -181,12 +182,29 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
   if(final)hemi.intensity*=forest||dunes?.93:.79
   root.add(key,key.target,hemi)
   const manager=new T.LoadingManager()
+  let rejectUpload
   const ready=new Promise((resolve,reject)=>{
+    rejectUpload=reject
     if(onProgress)manager.onProgress=(_,loaded,total)=>onProgress(loaded/total)
     manager.onLoad=resolve
     manager.onError=()=>reject(new Error('战区贴图解码失败'))
   })
   const loader=new T.TextureLoader(manager)
+  const uploaded=mobile?new Set():null
+  function loadTexture(url,onLoad){
+    if(!mobile)return loader.load(url,onLoad)
+    return loader.load(url,tex=>{
+      if(!root.parent)return
+      try{
+        onLoad?.(tex)
+        uploaded.add(tex)
+        renderer.initTexture(tex)
+      }catch(error){
+        // ImageLoader still has to call manager.itemEnd after this callback.
+        rejectUpload(error)
+      }
+    })
+  }
   const noise=surface('earth',rand)
   const finalSkies={port:stormfrontURL,city:nightfallURL,dunes:haboobURL,snow:borealisURL,forest:goldwoodURL}
   const photoURL=(final&&finalSkies[theme])||{foundry:foundryURL,city:cityURL,dunes:dunesURL,snow:snowURL,forest:forestURL}[theme]||skyURL
@@ -216,10 +234,10 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
     scene.environment=env;scene.environmentIntensity=tunnel?.31:foundry?.6:final?.53:.46
   }
   if(tunnel)probe()
-  const skyMap=tunnel?noise:loader.load(photoURL,tex=>probe(tex.image))
+  const skyMap=tunnel?noise:loadTexture(photoURL,tex=>probe(tex.image))
   skyMap.colorSpace=T.SRGBColorSpace
   const industrial=port||city||foundry
-  const backdrop=industrial?loader.load(sideURL):noise
+  const backdrop=industrial?loadTexture(sideURL):noise
   backdrop.colorSpace=T.SRGBColorSpace
   const sky=new T.Mesh(new T.SphereGeometry(800,48,24),new T.ShaderMaterial({
     uniforms:{eventPower,stormDir:{value:new T.Vector3(-43,46,-112)},sideCloud:{value:backdrop},sunDir:{value:sunPosition},coldSky:{value:false},cloud:{value:skyMap},noise:{value:noise},horizon:{value:new T.Color(mist)},topColor:{value:new T.Color(zenith)}},
@@ -298,7 +316,7 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
   const grainMap=atlas(dunes?sandURL:forest?soilURL:snow?iceURL:roadURL)
   grainMap.wrapS=grainMap.wrapT=T.RepeatWrapping
   grainMap.anisotropy=ultra?Math.min(16,renderer.capabilities.getMaxAnisotropy()):high?8:4
-  const reliefMap=high?loader.load(dunes?sandNormalURL:forest?soilNormalURL:snow?iceNormalURL:roadNormalURL):null
+  const reliefMap=high?loadTexture(dunes?sandNormalURL:forest?soilNormalURL:snow?iceNormalURL:roadNormalURL):null
   if(reliefMap){
     reliefMap.colorSpace=T.NoColorSpace
     reliefMap.wrapS=reliefMap.wrapT=T.RepeatWrapping
@@ -494,7 +512,7 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
   const lamp=new T.MeshBasicMaterial({toneMapped:false})
   const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10)
   function atlas(url){
-    const map=loader.load(url)
+    const map=loadTexture(url)
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=ultra?Math.min(8,renderer.capabilities.getMaxAnisotropy()):4
     return map
   }
@@ -1718,9 +1736,13 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
         pos.needsUpdate=true
       }
     },
-    dispose(){
-      scene.remove(root)
+    dispose(keepScene=false){
+      if(!keepScene)scene.remove(root)
       const resources=new Set([skyMap,backdrop,debris,vault,glowMap,noise,asphalt,grainMap,reliefMap,drift,district,glass,litter,bastion,masonry,steel,foliage,standard,dock,tuft,lamp,halo,contact,glow,granite,splash,pavement,mirrorShader])
+      if(mobile){
+        for(const tex of uploaded)resources.add(tex)
+        if(!keepScene)uploaded.clear()
+      }
       root.traverse(obj=>{
         if(obj.isInstancedMesh)obj.dispose()
         if(obj.geometry&&!obj.isSprite)resources.add(obj.geometry)
@@ -1732,7 +1754,9 @@ export function makeWorld({scene,renderer,onProgress,theme,grid,cell,base,seed,q
       }
       mirror?.getRenderTarget().dispose()
       key.shadow.dispose()
-      scene.environment?.dispose();scene.environment=null
+      scene.environment?.dispose()
+      if(keepScene)return
+      scene.environment=null
       scene.background=null;scene.fog=null
       parts.clear();batches.clear()
     },

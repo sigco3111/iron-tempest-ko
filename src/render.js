@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {makeWorld} from './world.js'
-import {makeTank,makeCockpit,setArmorClimate,armorReady} from './armor.js'
+import {makeTank,makeCockpit,setArmorClimate,armorReady,releaseArmorGPU} from './armor.js'
 import {stageOf} from './conditions.js'
 import {makeFX} from './fx.js'
 import {makeOptics} from './optics.js'
@@ -159,7 +159,7 @@ export function createView(canvas){
   let zoomTime,previousYaw,filteredSpeed,pitchLag,bank,travel,shotAge
   let scene,world,fx,high,ultra,intro,kick,shock,roll,elapsed,sensor,optics
   let warmupGroup,warmupWreck
-  let shade,skyFill,afterglow,wetTime,compiling
+  let shade,skyFill,afterglow,wetTime
   const passed=new WeakSet()
   let width,height,portrait=0
   function resize(){
@@ -183,9 +183,18 @@ export function createView(canvas){
     camera.aspect=w/h;camera.updateProjectionMatrix()
     return true
   }
+  function releaseGPU(){
+    // Detach the old context's disposal listeners while its handles are invalid.
+    // Three can upload these same objects again from their CPU data on restore.
+    sensor?.dispose();sensor=null
+    optics?.dispose()
+    world?.dispose(true);fx?.dispose(true)
+    releaseArmorGPU()
+    for(const w of wrecks)w.material.dispose()
+    for(const resource of [crate,beacon,metal,char,...Object.values(luminous)])resource.dispose()
+    warmupWreck?.dispose()
+  }
   function clear(){
-    // Three polls the program on each material. Keep it alive until polling ends.
-    if(compiling)return compiling.then(clear,clear)
     if(!scene)return
     warmupWreck?.dispose()
     warmupGroup=warmupWreck=null
@@ -504,11 +513,20 @@ export function createView(canvas){
       vehicles(s,0)
       if(mobile)prepareMaterials()
     }
-    compiling=renderer.compileAsync(interior?cabin:scene,camera)
-    try{await compiling}finally{compiling=null}
+    // Three r180's compileAsync keeps polling stale programs after context loss.
+    // Keep its readiness check, but stop when clear() discards this load.
+    const current=scene,materials=renderer.compile(interior?cabin:scene,camera)
+    while(scene===current&&materials.size){
+      for(const mat of materials){
+        if(renderer.properties.get(mat).currentProgram.isReady())materials.delete(mat)
+      }
+      if(materials.size)await new Promise(resolve=>setTimeout(resolve,10))
+    }
   }
   function warmup(s){
     frame(s,0,{activeInput:true})
+  }
+  function warmSensor(s){
     if(mobile){
       prepareMaterials()
       sensor??=makeThermal()
@@ -517,10 +535,9 @@ export function createView(canvas){
     intro=s.time===0
   }
   function destroy(){
-    if(compiling)return compiling.then(destroy,destroy)
     clear()
     for(const resource of [crate,beacon,metal,char,...Object.values(luminous)])resource.dispose()
     renderer.dispose()
   }
-  return {load,compile,warmup,restart,frame,event,resize,clear,destroy,get fov(){return camera.fov}}
+  return {load,compile,warmup,warmSensor,restart,frame,event,resize,releaseGPU,clear,destroy,get fov(){return camera.fov}}
 }

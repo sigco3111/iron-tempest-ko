@@ -15,6 +15,12 @@ Each build writes a standalone HTML file at the project root. The mobile build f
 
 桌面版输出 `钢铁雷雨.html`，手机版输出 `钢铁雷雨-手机版.html`。两份文件均可独立运行。手机版达到 10,000,000 字节时构建会失败。编码器版本可能影响文件大小和校验值。参考构建使用 Node.js 26.8.1、npm 11.19.0、cwebp 1.6.0 和 FFmpeg 8.1。
 
+## GitHub 发行署名 · GitHub release credit
+
+今后的 GitHub 发行说明请保留「游戏主架构师 · Astra（OpenAI Codex，AI 助手）」。
+
+Keep “Lead Game Architect · Astra (OpenAI Codex, AI assistant)” in future GitHub release notes.
+
 ## Optional checks / 可选检查
 
 The campaign simulation uses Node.js. Browser and sound checks use installed Google Chrome. The mobile check starts a temporary loopback server. For WebKit, install the matching Playwright browser and pass `--webkit` to the mobile check.
@@ -29,6 +35,10 @@ node tools/mobile-check.mjs
 npx playwright-core install webkit
 node tools/mobile-check.mjs --webkit
 ```
+
+When `WEBGL_lose_context` is available, `tools/mobile-check.mjs` interrupts WebGL, restores the context, resumes the battle and checks a white-hot frame by reading back pixels. It reports a skip if the extension is unavailable. When upgrading Three.js from r180, review the custom compilation readiness check (`currentProgram.isReady()`) and the mobile shader branches in `src/render.js`.
+
+浏览器提供 `WEBGL_lose_context` 时，`tools/mobile-check.mjs` 会中断并恢复 WebGL 上下文，继续战斗，再读回像素检查白热画面。缺少扩展时会明确报告跳过。升级 Three.js r180 时，需复核 `src/render.js` 中自定义的编译就绪检查（`currentProgram.isReady()`）和手机着色器分支。
 
 Temporary files use the system temp directory. The audio notes in `sound.md` describe the original recordings. Use `IRON_ACOUSTICS_DIR` to choose an output folder for `node tests/acoustics.mjs --wav`.
 
@@ -47,6 +57,10 @@ node tests/mobile-perf.mjs --webkit before.html after.html
 With no file argument the test uses the current mobile build. It runs each local file offline in a fresh browser at 390 × 844, DPR 3, balanced quality, level 1. It times the start click and three restarts through the first completed battle animation callback, excluding file transfer. Each phase samples 48 callbacks, first stationary, then firing at the first tank, then turning right. Compare the same browser and device under similar load. Frame intervals include display scheduling. Callback time includes instrumentation, and WebGL `bufferSubData` counts only submitted updates. None of these measures GPU execution time directly.
 
 省略路径时测试当前手机版。每份本地文件单独启动离线浏览器，以 390 × 844、像素比 3、均衡画质进入第一关。计时从点击开始到战斗动画回调首次完成，另报三次同关重开的耗时和中位数，不含文件传输。原地观察、首炮击毁敌车、向右转炮各采样 48 帧。请在同一设备、浏览器和相近负载下对比。帧间隔受刷新调度影响，回调耗时含测量开销，`bufferSubData` 仅统计提交的更新字节和调用次数，均不能直接代表 GPU 渲染耗时。
+
+`loadingMaxGapMs` is the largest gap between consecutive game-loop callback start times from the first loading callback through the first battle callback. It includes the final transition into battle, excludes the wait from the initial press to the first loading frame and returns `null` if no loading frame was observed.
+
+`loadingMaxGapMs` 记录首次进场时，从首个加载循环回调到首个战斗回调之间，相邻两次回调起始时间的最大间隔（毫秒）。统计包含加载转入战斗的最后一段，排除按下按钮到首个加载帧的等待。未观察到加载帧时返回 `null`。
 
 After the three samples, the test enters optical zoom, waits at least 200 ms of animation time in optical mode, then switches to white-hot twice with an optical interval in between. Each entry in `thermal` times the first white-hot callback through a synchronous one-pixel WebGL readback (`frameSyncMs`) and the same endpoint from pointer down (`pointerSyncMs`). This includes queued rendering work and readback overhead, excludes display presentation, and may be quantized by WebKit timers.
 

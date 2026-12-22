@@ -1,5 +1,31 @@
 # 手机性能说明 · Mobile performance
 
+## v1.0.2 · 加载与恢复 · Loading and recovery
+
+两种浏览器的加载回调最大间隔都缩短了。Chrome 首次进场快了 37.1 毫秒，**WebKit 首次进场慢了 52.5 毫秒**。稳态帧间隔均未变化。
+
+Both browsers had shorter peak gaps between loading callbacks. First entry was 37.1 ms faster in Chrome and **52.5 ms slower in WebKit**. Steady frame intervals were unchanged.
+
+在 Apple M2 Pro Mac 上用 `tests/mobile-perf.mjs` 模拟首关竖屏，均衡画质，视口 390 × 844、设备像素比 3、画布 780 × 1688。每个浏览器交错运行两个版本各四次，取中位数。重开合并每版每浏览器的 12 次结果取中位数。进场不含下载，白热计时止于同步读回一个像素。
+
+On an Apple M2 Pro Mac, `tests/mobile-perf.mjs` ran level 1 in portrait at balanced quality with a 390 × 844 viewport, DPR 3 and a 780 × 1688 canvas. Values are medians of four interleaved runs per version and browser, pooling 12 retries for each combination. Entry excludes downloads. Thermal timing ends at a synchronous one-pixel readback.
+
+| 毫秒 · ms | Chrome 159 · v1.0.1 → v1.0.2 | WebKit 26.4 · v1.0.1 → v1.0.2 |
+| --- | ---: | ---: |
+| 进场总耗时 · First entry | 896.7 → 859.6 | 903 → 955.5 |
+| 加载回调最大间隔 · Longest loading callback gap | 220.75 → 121.7 | 236.5 → 131.5 |
+| 同关重开 · Retry | 30.95 → 23.4 | 23 → 17 |
+| 首次白热回调至读回 · First thermal callback to readback | 15.15 → 13.05 | 14.5 → 10.5 |
+| 稳态帧间隔 · Steady frame interval | 16.7 → 16.7 | 17 → 17 |
+
+独立 Chrome GPU 测量沿用八帧分组计时，横竖屏各测七个战区的首关，每版 462 组。组内每帧平均 GPU 耗时的中位数为 1.788 → 1.795 毫秒，基本持平。这些结果不能推算实体手机表现或证明帧率提高十倍。
+
+A separate Chrome GPU benchmark covered the first mission in all seven sectors in both orientations, with 462 groups of eight frames per version. The median of the group means was essentially flat at 1.788 → 1.795 ms per frame. These results cannot predict phone performance or establish a tenfold frame rate increase.
+
+纹理解码后逐张上传，驾驶舱与白热画面分开预热。进场或试听时仅为所选战区生成一次混响。浏览器临时中断 3D 绘图后可继续原局。模型几何属性和索引缓冲去重后合计从 14,186,304 降至 11,631,104 字节，减少约 18.0%，不含纹理，也不代表显存总量。52 份媒体与上版完全相同，装甲贴图的 4,194,304 个 RGBA 字节逐一一致。
+
+Textures upload as each image decodes. Cockpit and thermal rendering warm up separately. Each mission start or audio preview generates reverb once for the selected sector. Play can resume after a temporary graphics interruption. Unique geometry attribute and index buffers fell from 14,186,304 to 11,631,104 bytes, about 18.0%. This excludes textures and does not measure total GPU memory. All 52 media assets and all 4,194,304 RGBA bytes of the armor texture matched the previous version.
+
 ## 加载与重开 · Loading and retries
 
 从暂停或结算页重开同一关且画质未变时，手机版复用场景、几何、材质、纹理和渲染目标。重开会恢复受损墙体和地标，清除残骸、补给、弹痕与粒子，重置天气、镜头和战斗状态，并重新启动声音。首次进入、换关、改变画质或从主菜单出战仍完整加载。桌面版始终完整加载。

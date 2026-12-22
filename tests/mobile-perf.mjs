@@ -22,10 +22,10 @@ function summary(rows){
 }
 
 function observe(){
-  const info=window.perfRun={starts:[],frames:[],thermal:[]}
+  const info=window.perfRun={starts:[],frames:[],thermal:[],loadingMaxGapMs:null}
   const pixel=new Uint8Array(4)
   let thermalTap
-  let clicked,executing,loop,current
+  let clicked,executing,loop,current,previousLoadingStart
   document.addEventListener('click',event=>{
     if(event.target.closest('[data-do=start],[data-do=restart]'))clicked=performance.now()
   },true)
@@ -45,11 +45,18 @@ function observe(){
     if(fn===executing&&!loop)loop=fn
     return raf(time=>{
       executing=fn
-      const active=fn===loop&&document.getElementById('ui')?.dataset.view==='battle'
+      const view=fn===loop?document.getElementById('ui')?.dataset.view:undefined
+      const active=view==='battle'
       if(active)current={time,bytes:0,calls:0}
       const begin=performance.now()
       try{fn(time)}finally{
         const end=performance.now()
+        // Exclude the click-to-first-loading delay, but include the transition into battle.
+        if(clicked!==undefined&&!info.starts.length&&(view==='loading'||active)){
+          if(previousLoadingStart!==undefined)
+            info.loadingMaxGapMs=Math.max(info.loadingMaxGapMs??0,begin-previousLoadingStart)
+          previousLoadingStart=begin
+        }
         if(active){
           if(thermalTap!==undefined){
             const ctx=document.getElementById('game').getContext('webgl2')
@@ -134,11 +141,13 @@ async function measure(file){
       await action('restart')
       await started(i+2)
     }
-    const {starts,pixels}=await page.evaluate(()=>({starts:perfRun.starts,
+    const {starts,pixels,loadingMaxGapMs}=await page.evaluate(()=>({starts:perfRun.starts,loadingMaxGapMs:perfRun.loadingMaxGapMs,
       pixels:[document.querySelector('#game').width,document.querySelector('#game').height]}))
     assert.deepEqual(errors,[])
     console.log(JSON.stringify({file:basename(file),browser:useWebKit?'webkit':'chrome',version:browser.version(),
-      viewport:[390,844],dpr:3,quality:'high',pixels,startMs:round(starts[0]),retryMs:starts.slice(1).map(round),retryMedianMs:percentile(starts.slice(1),.5),
+      viewport:[390,844],dpr:3,quality:'high',pixels,startMs:round(starts[0]),
+      loadingMaxGapMs:loadingMaxGapMs===null?null:round(loadingMaxGapMs),
+      retryMs:starts.slice(1).map(round),retryMedianMs:percentile(starts.slice(1),.5),
       idle,shot,turn,thermal},null,2))
   }finally{await browser.close()}
 }

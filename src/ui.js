@@ -61,7 +61,7 @@ export function createUI(root,levels,actions) {
       <h3>用浏览器收起工具栏</h3>
       <p>当前页面无法直接切换全屏。使用 iPhone Safari 时，打开地址栏的页面菜单，选择「隐藏工具栏」。其他浏览器可在菜单中查找全屏选项。</p>
       <p>如果游戏有固定网址，可在 Safari 中点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」，再从主屏幕启动。</p>
-      <p>扫码试玩链接仅在本次分享期间有效，重新启动分享后请重新扫码。</p>
+      <p>使用局域网临时分享时，关闭启动器会让扫码链接失效。</p>
     </div>`)
   }
   function corner() {
@@ -251,6 +251,10 @@ export function createUI(root,levels,actions) {
   function photoError() {
     if(screen==='photo') $('[data-do=savePhoto] span').textContent='保存失败，重试'
   }
+  function recovering() {
+    view('recovering',`<div class="it-interlude"><h2>战斗已暂停</h2>
+      <p>正在等待图形服务恢复，当前战局已保留。</p>${button('home','返回主菜单',back)}</div>`)
+  }
   function pause() {
     view('pause',`<div class="it-interlude">
       <small>${number(selected+1)} · ${levels[selected].name}</small><h2>战斗暂停</h2>
@@ -265,12 +269,16 @@ export function createUI(root,levels,actions) {
     view('result',`<div class="it-interlude">
       <small>${number(selected+1)} · ${levels[selected].name}</small>
       <h2>${win?(complete?'全线通关':'战斗胜利'):'战斗失利'}</h2>
-      <p>${win?'区域肃清':s.base.hp<=0?'基地已被摧毁':'战车已被击毁'}　击毁 ${s.kills} / ${s.total}　${Math.floor(s.time/60)}:${number(Math.floor(s.time%60))}</p>
+      <p>${win?'区域肃清':s.base.hp<=0?'基地已被摧毁':'战车已被击毁'}　击毁 ${s.kills} / ${s.total}　${Math.floor(s.time/60)}:${number(Math.floor(s.time%60))}<span hidden><br>正在等待图形服务恢复…</span></p>
       ${win?primary(last||complete?'home':'next',last||complete?'返回主菜单':'下一关'):primary('restart','重新开始')}
       ${win?button('restart','再次挑战',retry):''}
       ${button('settings','作战设置',settingsIcon)}
       ${!win||(!last&&!complete)?button('home','返回主菜单',back):''}
     </div>`)
+  }
+  function resultWaiting(waiting) {
+    $('.it-interlude p span').hidden=!waiting
+    for(const b of root.querySelectorAll('[data-do=restart],[data-do=next]'))b.disabled=waiting
   }
   function loading(index) {
     selected=index
@@ -454,7 +462,7 @@ export function createUI(root,levels,actions) {
     set($('.it-danger'),'hidden',!s.baseDanger)
     set($('.it-msg'),'textContent',now<msgUntil?message:'')
   }
-  return {fullscreenHelp,resetTouch,progress,previewLoading,menu,playing,photo,photoReadout,togglePhoto,photoError,pause,result,hud,event,loading,error,onEscape}
+  return {fullscreenHelp,resetTouch,progress,previewLoading,menu,playing,photo,photoReadout,togglePhoto,photoError,recovering,pause,result,resultWaiting,hud,event,loading,error,onEscape}
 }
 
 const finaleNames={port:'港口雷暴',city:'城区夜火',dunes:'沙暴',snow:'极光',forest:'落日',foundry:'钢水',tunnel:'应急灯'}

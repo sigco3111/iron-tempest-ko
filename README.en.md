@@ -43,6 +43,10 @@ Photo mode freezes the action. Drag to orbit the tank, pinch or use the mouse wh
 
 Use a browser with **WebGL 2 and Web Audio**. Your first tap or click enables sound. For offline play, download either HTML file and open it in a browser that allows local pages to run scripts. Some phone file viewers only show a preview. If that happens, use the play links above.
 
+If your browser temporarily loses 3D rendering, the game pauses even in photo mode. Once rendering returns, choose **继续战斗** (Resume) to pick up where you left off, or follow the prompt to restart from the main menu if loading was interrupted.
+
 Your browser stores cleared missions, the selected mission and settings locally. Mobile and desktop have separate saves. Switching browsers, moving between online and offline play, or clearing site data can leave your previous save unavailable.
+
+Lead Game Architect · Astra (OpenAI Codex, AI assistant)
 
 [Build from source](docs/BUILD.md) · [Credits and licenses](CREDITS.md)

@@ -586,8 +586,8 @@ export function makeFX(scene,high,theme,grid,manager){
     for(const light of lights)light.intensity=0
     // The first update rebuilds every batch and ember light from the new tanks.
   }
-  return {shot,impact,update,emberLight,restart,dispose(){
-    scene.remove(group)
+  return {shot,impact,update,emberLight,restart,dispose(keepScene=false){
+    if(!keepScene)scene.remove(group)
     for(const mesh of batches){
       mesh.dispose();mesh.geometry.dispose();mesh.material.dispose()
     }

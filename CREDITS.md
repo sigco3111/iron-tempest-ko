@@ -1,5 +1,11 @@
 # 素材与致谢 · Credits
 
+游戏主架构师 · Astra（OpenAI Codex，AI 助手）
+
+Lead Game Architect · Astra (OpenAI Codex, AI assistant)
+
+---
+
 以下许可适用于对应的第三方素材和软件。
 
 The notices below apply to the individual third-party assets and libraries they accompany.

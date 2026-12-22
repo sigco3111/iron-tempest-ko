@@ -10,6 +10,8 @@ const source=ext=>outputFiles.find(f=>f.path.endsWith(ext)).text
 const notices=await Promise.all(['node_modules/three/LICENSE','assets/icons/LICENSE','docs/sound.md'].map(path=>readFile(path,'utf8')))
 const html=`<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
+<!-- 游戏主架构师 · Astra（OpenAI Codex，AI 助手）
+     Lead Game Architect · Astra (OpenAI Codex, AI assistant) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>钢铁雷雨 · IRON TEMPEST</title><link rel="icon" href="data:,">
 <style>body{margin:0;background:#0c1114;overflow:hidden}#game,#ui{position:fixed;inset:0;width:100%;height:100%}
