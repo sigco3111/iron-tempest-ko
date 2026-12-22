@@ -114,7 +114,7 @@
 }
 .it-mobile[data-view=battle] {
   --pad:calc(var(--bot) + clamp(16px,6vh,46px));--outer:calc(var(--right) + clamp(14px,4vw,54px));
-  --radar:clamp(74px,21vmin,130px);--stick:clamp(104px,31vmin,156px);--shot:clamp(72px,21vmin,96px);
+  --radar:clamp(74px,21vmin,130px);--shot:clamp(72px,21vmin,96px);
   pointer-events:auto;touch-action:none;--hot:#ffab47
 }
 .it-mobile .it-wave,.it-mobile .it-armor {left:calc(var(--left) + 10px);width:145px;font-size:11px;max-width:none}
@@ -144,8 +144,17 @@
   color:#eff5f4;text-shadow:inherit;
   padding:0;width:48px;height:48px;font-size:13px;letter-spacing:.02em
 }
+.it-mobile .it-drive {
+  --drive-width:40vw;--drive-height:58dvh;
+  --stick:min(38.5vmin,186px,calc(var(--drive-width) - var(--left) - 26px),calc(var(--drive-height) - var(--bot) - 30px));
+  position:absolute;left:0;bottom:0;width:var(--drive-width);height:var(--drive-height)
+}
 .it-mobile .it-stick {
-  left:calc(var(--left) + clamp(18px,5vw,70px));bottom:var(--pad);width:var(--stick);height:var(--stick);
+  --stick-x:calc(var(--left) + 7.5vw + var(--stick)/2);
+  --stick-y:calc(100% - var(--stick)/2 - var(--bot) - 10dvh);
+  width:var(--stick);height:var(--stick);
+  left:clamp(calc(var(--left) + 18px),calc(var(--stick-x) - var(--stick)/2),calc(100% - var(--stick) - 8px));
+  top:clamp(6px,calc(var(--stick-y) - var(--stick)/2),calc(100% - var(--stick) - var(--bot) - 24px));
   background:radial-gradient(circle,#07152122 32%,#07152163 33%,#07152180 65%,#b1dbd46b 66%,#0715215e 68%)
 }
 .it-stick i {width:40%;height:40%;border-radius:50%;background:#b1dbd493;border:2px solid #eff5f4b8;box-shadow:0 2px 8px #07152188}
@@ -165,6 +174,7 @@
 .it-mobile [data-touch=center].held small {color:#071521}
 .it-mobile button[data-touch]:is(.held,[aria-pressed=true]) {background:#ffab47dd;border-color:#ffd29c;color:#071521;text-shadow:none}
 @media(orientation:portrait) {
+  .it-mobile .it-drive {--drive-width:50vw;--drive-height:40dvh}
   .it-mobile .it-wave,.it-mobile .it-armor {width:min(36vw,136px)}
   .it-mobile .it-life b {min-width:1.55em}
   .it-mobile .it-load b {min-width:2.8em}

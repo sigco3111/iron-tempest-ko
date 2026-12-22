@@ -86,7 +86,36 @@ async function multiTouch(page,tap){
     if(touching)await send('touchCancel')
   }
   assert.equal(await page.locator('[data-touch].held').count(),0)
+  // Start beside the stick, drive out of the zone and lift over the pause button.
+  const zone=await page.locator('.it-drive').boundingBox()
+  const disc=await page.locator('[data-touch=stick]').boundingBox()
+  const edge=disc.x+disc.width
+  const outside={id:6,x:(edge+zone.x+zone.width)/2,y:stick.y}
+  assert.ok(outside.x>edge&&outside.y>zone.y&&outside.y<zone.y+zone.height)
+  await send('touchStart',outside)
+  const base=await center('[data-touch=stick].held',outside.id)
+  const knob=await center('[data-touch=stick] i',outside.id)
+  assert.ok(Math.hypot(knob.x-base.x,knob.y-base.y)<1,'outside press must start neutral')
+  assert.equal((await page.evaluate(hud)).speed,0)
+  await send('touchMove',{...outside,y:zone.y/2})
+  await page.waitForFunction(()=>parseInt(document.querySelector('.it-speed span').textContent,10)>0)
+  // Browser controls can resize a visible page and briefly take focus mid-drive.
+  assert.equal(await page.evaluate(()=>{
+    for(const type of ['resize','blur','focus'])window.dispatchEvent(new Event(type))
+    return document.hidden
+  }),false)
+  assert.equal(await page.locator('#ui[data-view=battle] [data-touch=stick].held').count(),1)
+  // Reverse with the same finger to rule out coasting after a lost gesture.
+  await send('touchMove',{...outside,y:outside.y+disc.height/3})
+  await page.waitForFunction(()=>parseInt(document.querySelector('.it-speed span').textContent,10)<0)
+  await send('touchMove',await center('[data-do=pause]',outside.id))
+  await send('touchEnd')
+  await page.waitForFunction(()=>document.querySelector('#ui[data-view=battle]')&&
+    parseInt(document.querySelector('.it-speed span').textContent,10)===0)
+  assert.equal(await page.locator('[data-touch=stick].held').count(),0)
   await tap('pause')
+  await page.waitForSelector('#ui[data-view=pause]')
+  console.log('outside-stick drive, release over pause and deliberate pause')
   await tap('enterPhoto')
   const read=()=>({distance:parseFloat(document.querySelector('.it-orbit').textContent),scale:visualViewport.scale})
   const photo=await page.evaluate(read)

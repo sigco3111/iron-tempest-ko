@@ -1,7 +1,9 @@
 import sight from '../assets/icons/crosshair.svg'
 
 export const controls = `
-  <div class="it-stick" data-touch="stick" aria-label="移动摇杆"><i></i></div>
+  <div class="it-drive">
+    <div class="it-stick" data-touch="stick" aria-label="移动摇杆"><i></i></div>
+  </div>
   <button data-touch="fire">${sight}开火</button>
   <button data-touch="zoom" aria-pressed="false">开镜</button>
   <button data-touch="thermal" aria-pressed="false">白热</button>
@@ -17,6 +19,8 @@ export function bindTouch(root,actions) {
     p.el.classList.remove('held')
     if(p.key==='stick') {
       p.el.firstElementChild.style.transform=''
+      p.el.style.removeProperty('--stick-x')
+      p.el.style.removeProperty('--stick-y')
       actions.drive(0,0)
     }
     if(p.key==='fire') actions.fire(false)
@@ -54,21 +58,30 @@ export function bindTouch(root,actions) {
       actions.map()
       return
     }
-    const el=e.target.closest('[data-touch]')||root
+    const drive=e.target.closest('.it-drive')
+    const el=drive?drive.firstElementChild:e.target.closest('[data-touch]')||root
     const key=el.dataset.touch||'aim'
     if([...pointers.values()].some(p=>p.key===key)) return
     const p={key,el,x:e.clientX,y:e.clientY}
-    if(key==='aim'&&(e.pointerType==='touch'||e.pointerType==='pen'))
+    const floating=drive&&e.target===drive
+    if((key==='aim'||floating)&&(e.pointerType==='touch'||e.pointerType==='pen'))
       p.tap={x:p.x,y:p.y,start:e.timeStamp}
     pointers.set(e.pointerId,p)
     if(key==='aim'||key==='fire') actions.aimHeld(true)
     el.setPointerCapture(e.pointerId)
     el.classList.add('held')
     if(key==='stick') {
-      const rect=el.getBoundingClientRect()
-      p.x=rect.left+rect.width/2
-      p.y=rect.top+rect.height/2
-      p.radius=rect.width*.33
+      if(floating) {
+        // Clamp only the artwork. The actual touchdown remains neutral.
+        const rect=drive.getBoundingClientRect()
+        el.style.setProperty('--stick-x',p.x-rect.left+'px')
+        el.style.setProperty('--stick-y',p.y-rect.top+'px')
+      } else {
+        const rect=el.getBoundingClientRect()
+        p.x=rect.left+rect.width/2
+        p.y=rect.top+rect.height/2
+      }
+      p.radius=36
       move(e)
     } else if(key==='fire') actions.fire(true)
     else if(key!=='aim') actions[key]()
@@ -82,9 +95,6 @@ export function bindTouch(root,actions) {
   })
   for(const event of ['pointercancel','lostpointercapture'])
     root.addEventListener(event,e=>release(e.pointerId))
-  window.addEventListener('blur',resetTouch)
-  document.addEventListener('visibilitychange',resetTouch)
-  window.addEventListener('resize',resetTouch)
   return resetTouch
 }
 

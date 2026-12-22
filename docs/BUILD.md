@@ -44,9 +44,9 @@ npx playwright-core install webkit
 node tools/mobile-check.mjs --webkit
 ```
 
-The desktop check covers two-axis aiming, recentering and, when the pointer is free, stopping at the screen edge and repositioning with Shift. The Chrome mobile simulation also checks independent aiming while steering and verifies that tapping a visible tank centers the sight without firing.
+The desktop check covers two-axis aiming, recentering and, when the pointer is free, stopping at the screen edge and repositioning with Shift. The Chrome mobile simulation also checks independent aiming while steering and verifies that tapping a visible tank centers the sight without firing. It starts a drive outside the stick, drags beyond the control area and lifts over Pause. The tank should stop without pausing. A separate tap should pause the game.
 
-桌面检查覆盖双轴瞄准、回正，以及指针未锁定时的悬边静止和 Shift 复位，Chrome 模拟手机操作时，还会验证转向时独立拖动瞄准，以及轻点可见敌车后准星对准且未开火。
+桌面检查覆盖双轴瞄准、回正，以及指针未锁定时的悬边静止和 Shift 复位，Chrome 模拟手机操作时，还会验证转向时独立拖动瞄准，以及轻点可见敌车后准星对准且未开火。驾驶检查从摇杆圈外起步，拖出方向区后在暂停键上松手，确认停车且未暂停，再单独点按暂停键验证暂停。
 
 Check scoped sensitivity separately (75% by default on mobile, 100% on desktop). Press fire and immediately turn away. The first shot should keep the original bearing and elevation. On mobile, keep steering while moving your aiming thumb to the fire button. The sight should hold its bearing. Center the stick, then steer one-handed to check that the turret follows again.
 

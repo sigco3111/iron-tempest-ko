@@ -31,7 +31,7 @@ On a phone, play in portrait or landscape. Retry the same mission from the pause
 
 | Action | Mobile | Desktop |
 | --- | --- | --- |
-| Drive and steer | Move the left stick | W / S to drive, A / D to turn |
+| Drive and steer | Hold and drag in the lower-left area | W / S to drive, A / D to turn |
 | Aim | Swipe left or right to turn, up to raise the gun or down to lower it | Move the mouse or use all four arrow keys |
 | Face forward and restore the starting elevation | Tap 回正 | Q |
 | Fire | Tap 开火, hold to keep firing, drag to adjust aim | Left click or Space |
@@ -39,6 +39,8 @@ On a phone, play in portrait or landscape. Retry the same mission from the pause
 | Tactical map | Tap the minimap to expand or close it | Hold Tab |
 | Pause | Tap the pause button | Esc or P |
 | Photo mode | Pause and choose 战地摄影 | F to enter or leave |
+
+On mobile, drag up or down to drive and left or right to steer. You can start outside the circle in the lower-left area and keep steering past the rim. Lift your thumb to center the stick. Brief focus changes and address bar resizing won’t pause a battle. Switching apps or losing focus for longer will.
 
 On mobile, **点按瞄准** (Tap to aim) is on by default. Tap a visible enemy once to aim, drag to fine-tune, then press fire. The gun won’t track or fire automatically. Turn this off in **作战设置** (Settings).
 

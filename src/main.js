@@ -193,6 +193,7 @@ function capture(){
 function release(){
   keys.clear()
   if(mobile){
+    cancelBlur()
     throttle=steering=0
     independentAim=false
     mapOpen=thermal=false
@@ -357,7 +358,8 @@ async function start(i,retry=false){
     resetClock()
     audio.cue('start')
     render(0)
-    if(document.hidden||!document.hasFocus())pause()
+    if(document.hidden)pause()
+    else if(!document.hasFocus())onBlur()
   }catch(error){if(id===loadId)fail(error)}
 }
 function enterPhoto(){
@@ -453,13 +455,34 @@ function suspend(){
   pause()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
-window.addEventListener('blur',suspend)
+let blurTimer
+function cancelBlur(){
+  clearTimeout(blurTimer)
+  blurTimer=undefined
+}
+function onBlur(){
+  if(!mobile||state!=='playing'||document.hidden)return suspend()
+  // Mobile browser chrome can briefly take focus without hiding the game.
+  if(blurTimer)return
+  blurTimer=setTimeout(()=>{
+    blurTimer=undefined
+    if(state==='playing'&&!document.hasFocus())suspend()
+  },200)
+}
+window.addEventListener('blur',onBlur)
+if(mobile)window.addEventListener('focus',cancelBlur)
+let landscape=mobile&&canvas.clientWidth>canvas.clientHeight
 function resize(){
   cursor=null
   if(graphicsLost)return
   if(!mobile){view?.resize();photoDirty=true;return}
+  const nextLandscape=canvas.clientWidth>canvas.clientHeight
+  if(landscape!==nextLandscape){
+    landscape=nextLandscape
+    ui.resetTouch()
+    tap=false
+  }
   if(!view||!sim||!view.resize())return
-  ui.resetTouch()
   clearPhoto()
   if(state==='photo')drawPhoto()
   else if(state==='playing')render(0)
